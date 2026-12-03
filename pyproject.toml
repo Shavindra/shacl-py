@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "shacl-py"
-version = "0.4.1b14"
+version = "0.4.1b15"
 description = "Configurable catalogue viewer with DataLad research templates"
 readme = "README.md"
 requires-python = ">=3.14"

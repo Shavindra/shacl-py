@@ -3,6 +3,7 @@
 import datetime
 import json
 import re
+import unicodedata
 from collections import defaultdict
 from copy import deepcopy
 from pathlib import Path
@@ -12,6 +13,7 @@ from pybtex.database import parse_string
 from pybtex.exceptions import PybtexError
 from pybtex.richtext import Text
 
+from shacl_py.attributes import attribute_value
 from shacl_py.catalogue import validate_catalogue
 from shacl_py.files import scoped_path
 from shacl_py.metadata_io import CatalogueEditor, MetadataFile, save_metadata
@@ -124,7 +126,36 @@ def read_export(path):
 
 
 def record_doi(record):
-    return doi_identifier(record.get("pid")) or doi_identifier(record.get("source_url"))
+    return (
+        doi_identifier(record.get("pid"))
+        or doi_identifier(record.get("source_url"))
+        or doi_identifier(attribute_value(record, "doi"))
+    )
+
+
+def citation_signature(title, authors, year):
+    """Conservative title/first surname/year key for records lacking a shared identifier."""
+
+    def normalise(value):
+        return "".join(
+            c for c in unicodedata.normalize("NFKD", value.casefold()) if c.isalnum()
+        )
+
+    if not title or not authors or not re.fullmatch(r"\d{4}", str(year)):
+        return None
+    words = (authors[0] or "").split(",", 1)[0].split()
+    if not words:
+        return None
+    key = normalise(title), normalise(words[-1]), str(year)
+    return key if all(key) else None
+
+
+def record_signature(record):
+    return citation_signature(
+        record.get("title"),
+        record.get("author_names") or [record.get("primary_author", "")],
+        attribute_value(record, "issued", "datePublished", "date")[:4],
+    )
 
 
 def _tail(predicate):
@@ -173,6 +204,18 @@ def apply_entry(record, entry):
         record, JOURNAL_NAMES, JOURNAL, "Journal", entry["journal"]
     )
     return changed
+
+
+def apply_doi(record, doi):
+    """Keep the supplied identifier alongside any independently curated source URL."""
+    if not doi:
+        return
+    if not record.get("source_url"):
+        record["source_url"] = f"https://doi.org/{doi}"
+    elif not record_doi(record):
+        _set_attribute(
+            record, ("doi",), "http://purl.org/spar/datacite/doi", "DOI", doi
+        )
 
 
 def import_bibliography(root, export, into=None, today=None, dry_run=False):
@@ -224,7 +267,10 @@ def merge_bibliography(
             )
     publications = graph.get("publications", [])
     by_id = defaultdict(dict)
+    local_citations = defaultdict(dict)
     for record in publications:
+        if record.get("attachments") and (signature := record_signature(record)):
+            local_citations[signature][record["pid"]] = record
         for ident in _identifiers(record_doi(record), record.get("bibliography", {})):
             by_id[ident][record["pid"]] = record
 
@@ -246,6 +292,16 @@ def merge_bibliography(
         matches = {
             pid: rec for ident in identifiers for pid, rec in by_id[ident].items()
         }
+        matched_identifier = bool(matches)
+        if not matches:
+            signature = citation_signature(
+                entry["title"], entry["authors"], entry["year"]
+            )
+            matches = {
+                pid: rec
+                for pid, rec in local_citations.get(signature, {}).items()
+                if record_signature(rec) == signature
+            }
         if len(matches) > 1:
             raise ValueError(
                 f"Ambiguous bibliography match for {item or key or doi}: {', '.join(matches)}"
@@ -269,12 +325,23 @@ def merge_bibliography(
                 raise ValueError(
                     f"Bibliography identifier {item or key!r} matches two DOIs: {previous_doi} and {doi}"
                 )
+            previous_items = record.get("bibliography", {}).get("zotero_items", [])
+            if (
+                not matched_identifier
+                and item
+                and previous_items
+                and item not in previous_items
+            ):
+                raise ValueError(
+                    f"Bibliography item {item!r} conflicts with {record['pid']}"
+                )
             pid = record["pid"]
             if pid not in touched:
                 touched[pid] = (record, deepcopy(record))
         apply_entry(record, entry)
-        if url and not record.get("source_url"):
-            record["source_url"] = url
+        if record.get("attachments") and (signature := record_signature(record)):
+            local_citations[signature][pid] = record
+        apply_doi(record, doi)
         for ident in identifiers:
             by_id[ident][record["pid"]] = record
         previous = record.get("bibliography") or {}

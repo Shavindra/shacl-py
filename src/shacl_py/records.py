@@ -176,6 +176,7 @@ def load_records(
             data = yaml.safe_load(read_metadata(path))
             if isinstance(data, dict) and "catalogue" in data:
                 graph = data["catalogue"]
+                parts = {}
                 if isinstance(graph, dict):
                     parts = catalogue_parts(graph, path)
                     included.update(parts)
@@ -190,7 +191,15 @@ def load_records(
                     problem = next(record_validator().iter_errors(legacy), None)
                     if problem:
                         raise ValueError(f"legacy record: {problem.message}")
-                records.append(Catalogue(path, graph, data, project.relationships))
+                reference_ids = frozenset(
+                    paper["pid"]
+                    for part in parts.values()
+                    if part.get("reference_list")
+                    for paper in part.get("publications", [])
+                )
+                records.append(
+                    Catalogue(path, graph, data, project.relationships, reference_ids)
+                )
                 continue
             if (
                 isinstance(data, dict)

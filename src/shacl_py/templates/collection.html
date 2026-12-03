@@ -9,7 +9,7 @@
 </aside><main>
   {% if row %}
   <section class="heading"><h1 class="serif">{{ row[collection.label_field] }}</h1></section>
-  <article>{{ fields(row) }}</article>
+  <article>{{ fields(row, ['attachments'] if attachments else []) }}</article>
   {% include 'record_links.html' %}
   {% elif params.get('q') %}<article>No matching records.</article>
   {% elif params.get('entry') %}<article>Record not found.</article>

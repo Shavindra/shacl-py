@@ -25,12 +25,12 @@ classes:
       reviews: {range: Review, multivalued: true, inlined_as_list: true}
   LocalProject:
     is_a: Project
-    slots: [source_url, local_folder, file_groups]
+    slots: [source_url, local_folder, file_groups, attachments]
     attributes:
       term_vocabulary: {range: IndexTerm, multivalued: true, inlined_as_list: true}
   LocalPublication:
     is_a: Publication
-    slots: [source_url, local_folder, file_groups, author_names, highlighted, keywords, index_terms]
+    slots: [source_url, local_folder, file_groups, attachments, author_names, highlighted, keywords, index_terms]
     attributes:
       figure_source: {range: string, description: Source document or location for the figures.}
       figures: {range: PaperFigure, multivalued: true, inlined_as_list: true}
@@ -50,7 +50,7 @@ classes:
       imported: {range: date, description: Date of the import that last changed this record.}
   LocalDataset:
     is_a: Dataset
-    slots: [source_url, local_folder, file_groups, author_names, highlighted, keywords, index_terms]
+    slots: [source_url, local_folder, file_groups, attachments, author_names, highlighted, keywords, index_terms]
     attributes:
       linked_files: {range: LinkedFile, multivalued: true, inlined_as_list: true}
       source_datasets:
@@ -160,6 +160,11 @@ classes:
         description: Literal files or directories relative to the record's local folder.
       section: {range: FileSection}
 slots:
+  attachments:
+    range: string
+    multivalued: true
+    pattern: '\S'
+    description: Project-relative paths to optional local files associated with this record.
   index_terms: {range: TermAssignment, multivalued: true, inlined_as_list: true}
   highlighted: {range: boolean, description: Star this record and show it first in viewer lists.}
   local_folder:

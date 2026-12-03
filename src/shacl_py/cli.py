@@ -440,6 +440,7 @@ def main(argv=None, *, review_layout=None):
             parser.error("--port must be between 1 and 65535")
         env = os.environ.copy()
         env["SHACL_PY_ROOT"] = str(root)
+        env["SHACL_PY_LOCAL_DESKTOP"] = "1"
         env["SHACL_PY_METALAD"] = "1" if args.metalad else "0"
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         return subprocess.call(

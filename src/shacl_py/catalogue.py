@@ -11,6 +11,7 @@ from pathlib import Path
 
 from jsonschema.validators import validator_for
 
+from shacl_py.attachments import attachment_path
 from shacl_py.catalogue_files import catalogue_parts, merged_catalogue
 from shacl_py.files import local_path
 from shacl_py.project import RESEARCH_TYPES, research_rules
@@ -39,6 +40,7 @@ class Catalogue:
     graph: dict
     document: dict
     relationships: tuple = dataclass_field(default_factory=research_rules)
+    reference_ids: frozenset[str] = frozenset()
 
     @property
     def folder(self):
@@ -115,6 +117,8 @@ def validate_catalogue(graph, root, *, relationships=None):
             if field in entity and not entity[field].strip():
                 raise ValueError(f"{pid}: {field} must contain text")
         try:
+            for name in entity.get("attachments", []):
+                attachment_path(root, name)
             base = local_path(root, entity.get("local_folder", "."), directory=True)
             for group in entity.get("file_groups", []):
                 for selection in group["paths"]:

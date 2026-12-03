@@ -35,11 +35,16 @@ def catalogue_parts(index, path, read=read_part):
             if (
                 not isinstance(part, dict)
                 or not part
-                or part.keys() - set(RECORD_LISTS)
+                or not part.keys() & set(RECORD_LISTS)
+                or part.keys() - {*RECORD_LISTS, "reference_list"}
             ):
                 raise ValueError("expected publications, datasets or reviews")
+            if "reference_list" in part and not isinstance(
+                part["reference_list"], bool
+            ):
+                raise TypeError("reference_list must be true or false")
             for key, records in part.items():
-                if not isinstance(records, list):
+                if key in RECORD_LISTS and not isinstance(records, list):
                     raise TypeError(f"{key} must be a list")
         except (TypeError, ValueError, OSError, yaml.YAMLError) as error:
             raise ValueError(f"{target}: {error}") from error

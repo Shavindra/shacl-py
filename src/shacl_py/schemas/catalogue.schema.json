@@ -2386,6 +2386,14 @@
           "description": "A record of properties of the metadata record on a subject, a collection of tag/text tuples with the semantics of OWL Annotation.",
           "type": "object"
         },
+        "attachments": {
+          "description": "Project-relative paths to optional local files associated with this record.",
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "type": "array"
+        },
         "attributes": {
           "description": "Declares a relation that associates a `Thing` (or another attribute) with an attribute, where an attribute is an intrinsic characteristic, such as a quality, capability, disposition, function, or is an externally derived attribute determined from some descriptor (e.g. a quantity, position, label/identifier). Technically, this declaration is done via an `AttributeSpecification` that combines a `predicate` with a value declaration and the attribute-related slots of a `Thing`. Importantly, such attributes are declared inline, because they do not have a unique identifier. If an identifier is available, a `Thing` declaration (see `relation`), and a qualification of that relationship via a `Statement` (see `characterized_by`) should be preferred.",
           "items": {
@@ -2653,6 +2661,14 @@
           "description": "A record of properties of the metadata record on a subject, a collection of tag/text tuples with the semantics of OWL Annotation.",
           "type": "object"
         },
+        "attachments": {
+          "description": "Project-relative paths to optional local files associated with this record.",
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "type": "array"
+        },
         "attributes": {
           "description": "Declares a relation that associates a `Thing` (or another attribute) with an attribute, where an attribute is an intrinsic characteristic, such as a quality, capability, disposition, function, or is an externally derived attribute determined from some descriptor (e.g. a quantity, position, label/identifier). Technically, this declaration is done via an `AttributeSpecification` that combines a `predicate` with a value declaration and the attribute-related slots of a `Thing`. Importantly, such attributes are declared inline, because they do not have a unique identifier. If an identifier is available, a `Thing` declaration (see `relation`), and a qualification of that relationship via a `Statement` (see `characterized_by`) should be preferred.",
           "items": {
@@ -2918,6 +2934,14 @@
           "description": "A record of properties of the metadata record on a subject, a collection of tag/text tuples with the semantics of OWL Annotation.",
           "type": "object"
         },
+        "attachments": {
+          "description": "Project-relative paths to optional local files associated with this record.",
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "type": "array"
+        },
         "attributes": {
           "description": "Declares a relation that associates a `Thing` (or another attribute) with an attribute, where an attribute is an intrinsic characteristic, such as a quality, capability, disposition, function, or is an externally derived attribute determined from some descriptor (e.g. a quantity, position, label/identifier). Technically, this declaration is done via an `AttributeSpecification` that combines a `predicate` with a value declaration and the attribute-related slots of a `Thing`. Importantly, such attributes are declared inline, because they do not have a unique identifier. If an identifier is available, a `Thing` declaration (see `relation`), and a qualification of that relationship via a `Statement` (see `characterized_by`) should be preferred.",
           "items": {
@@ -3152,6 +3176,14 @@
           "description": "A record of properties of the metadata record on a subject, a collection of tag/text tuples with the semantics of OWL Annotation.",
           "type": "object"
         },
+        "attachments": {
+          "description": "Project-relative paths to optional local files associated with this record.",
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "type": "array"
+        },
         "attributes": {
           "description": "Declares a relation that associates a `Thing` (or another attribute) with an attribute, where an attribute is an intrinsic characteristic, such as a quality, capability, disposition, function, or is an externally derived attribute determined from some descriptor (e.g. a quantity, position, label/identifier). Technically, this declaration is done via an `AttributeSpecification` that combines a `predicate` with a value declaration and the attribute-related slots of a `Thing`. Importantly, such attributes are declared inline, because they do not have a unique identifier. If an identifier is available, a `Thing` declaration (see `relation`), and a qualification of that relationship via a `Statement` (see `characterized_by`) should be preferred.",
           "items": {
@@ -3383,6 +3415,14 @@
           },
           "description": "A record of properties of the metadata record on a subject, a collection of tag/text tuples with the semantics of OWL Annotation.",
           "type": "object"
+        },
+        "attachments": {
+          "description": "Project-relative paths to optional local files associated with this record.",
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "type": "array"
         },
         "attributes": {
           "description": "Declares a relation that associates a `Thing` (or another attribute) with an attribute, where an attribute is an intrinsic characteristic, such as a quality, capability, disposition, function, or is an externally derived attribute determined from some descriptor (e.g. a quantity, position, label/identifier). Technically, this declaration is done via an `AttributeSpecification` that combines a `predicate` with a value declaration and the attribute-related slots of a `Thing`. Importantly, such attributes are declared inline, because they do not have a unique identifier. If an identifier is available, a `Thing` declaration (see `relation`), and a qualification of that relationship via a `Statement` (see `characterized_by`) should be preferred.",
@@ -3654,6 +3694,14 @@
           },
           "description": "A record of properties of the metadata record on a subject, a collection of tag/text tuples with the semantics of OWL Annotation.",
           "type": "object"
+        },
+        "attachments": {
+          "description": "Project-relative paths to optional local files associated with this record.",
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "type": "array"
         },
         "attributes": {
           "description": "Declares a relation that associates a `Thing` (or another attribute) with an attribute, where an attribute is an intrinsic characteristic, such as a quality, capability, disposition, function, or is an externally derived attribute determined from some descriptor (e.g. a quantity, position, label/identifier). Technically, this declaration is done via an `AttributeSpecification` that combines a `predicate` with a value declaration and the attribute-related slots of a `Thing`. Importantly, such attributes are declared inline, because they do not have a unique identifier. If an identifier is available, a `Thing` declaration (see `relation`), and a qualification of that relationship via a `Statement` (see `characterized_by`) should be preferred.",

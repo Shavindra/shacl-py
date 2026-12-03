@@ -1,0 +1,8 @@
+{% if attachments %}
+<section class="record-attachments"><div class="cap">Attachments <small>{{ attachments|length }}</small></div>
+{% for file in attachments %}<div>
+  {% if file.action %}<button type="button" class="button" data-open-attachment="{{ file.path }}" title="{{ file.path }}">{{ file.action }}</button>{% endif %}
+  <code>{{ file.path }}</code>{% if not file.available %} <small>Unavailable on this computer</small>{% endif %}
+</div>{% endfor %}
+</section>
+{% endif %}

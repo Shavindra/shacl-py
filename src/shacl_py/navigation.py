@@ -12,10 +12,15 @@ router = st.components.v2.component(
 
 
 def current_route():
-    fragment = router(key="viewer_navigation", on_route_change=None).get("route")
+    event = router(
+        key="viewer_navigation", on_route_change=None, on_open_attachment_change=None
+    )
+    fragment = event.get("route")
     if fragment is None:
-        return None  # The browser has not sent the initial URL yet.
-    return dict(parse_qsl(fragment, keep_blank_values=True))
+        return None, None  # The browser has not sent the initial URL yet.
+    return dict(parse_qsl(fragment, keep_blank_values=True)), event.get(
+        "open_attachment"
+    )
 
 
 def url(route, **updates):

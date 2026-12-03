@@ -4,6 +4,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from functools import cache
+from importlib.metadata import entry_points
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -167,6 +168,17 @@ def research_rules():
     return relationships(bundled("research")["relationships"], RESEARCH_TYPES)
 
 
+@cache
+def catalogue_sync_provider(name):
+    matches = entry_points(group="shacl_py.catalogue_sync", name=name)
+    if len(matches) != 1:
+        raise ValueError(
+            f"Expected one installed catalogue sync provider named {name!r}. "
+            "Install or update this project's Python environment."
+        )
+    return next(iter(matches)).load()
+
+
 @dataclass
 class Project:
     adapter: str
@@ -176,7 +188,15 @@ class Project:
     collections: dict
     relationships: tuple
     integrations: list
+    catalogue_sync: dict = field(default_factory=dict)
     index: ProjectLinks | None = field(default=None, init=False, repr=False)
+
+    def sync_local_files(self, root, state):
+        """Only run a provider explicitly configured and installed in this environment."""
+        if not self.catalogue_sync:
+            return False, []
+        provider = self.catalogue_sync["provider"]
+        return catalogue_sync_provider(provider)(root, self.catalogue_sync, state)
 
     def default_view(self, views, counts):
         if isinstance(self.home, str) and self.home in views:
@@ -286,6 +306,9 @@ def load_project(root, *, config=None):
             provider != "zotero" or adapter != "research" for provider in integrations
         ):
             raise ValueError("integrations: Zotero requires the research adapter")
+        sync = mapping(settings.get("catalogue_sync", {}), "catalogue_sync")
+        if sync:
+            text_field(sync, "provider")
         return Project(
             adapter,
             nav,
@@ -294,6 +317,7 @@ def load_project(root, *, config=None):
             collections,
             relationships(settings.get("relationships", []), types),
             integrations,
+            sync,
         )
     except (OSError, ValueError, TypeError) as error:
         raise ValueError(f"{path}: {error}") from error

@@ -58,6 +58,11 @@ Collections merge by ID, graph types merge by key, and new relationships append.
 | `graph_types` | Map each record type to its display name. Use `false` to omit a type, or `'*': true` to include all collections. The research types are `research.publications` and `research.datasets`. |
 | `relationships` | Each rule declares `from`, `field`, `to` and `label`. The field holds a target ID or a list of IDs. Dotted paths reach nested fields. For object references, `value` picks the ID field and `label_from` picks the relationship label. `inverse` names the link on the target's page. |
 | `integrations` | The research template enables `[zotero]`. Use `[]` to disable it for a project. |
+| `catalogue_sync` | Optional settings for an installed project provider. `provider` names a Python entry point in `shacl_py.catalogue_sync`. The localhost viewer calls it with the project root, settings and a per-session state dictionary. Return a change flag and a list of messages. |
+
+Records can declare `attachments` as a list of project-relative file paths. The local viewer opens an attached PDF in the desktop reader and shows the containing folder for other formats. A reference remains usable when its attachments are on another computer.
+
+In a research project, set `reference_list: true` alongside `publications` in an included catalogue to display every publication in the Reference list. Publications with linked datasets or their own folder also appear under Papers.
 
 Declared relationships provide record links, graph edges and missing-target
 checks in `shacl-py validate .`. IDs are scoped to a record type. A generic

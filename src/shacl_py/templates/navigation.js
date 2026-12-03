@@ -1,9 +1,13 @@
-export default function ({ parentElement, setStateValue }) {
+export default function ({ parentElement, setStateValue, setTriggerValue }) {
     // Streamlit can render the same component again before it unmounts.
     parentElement.routeListeners?.abort();
     const listeners = new AbortController();
     parentElement.routeListeners = listeners;
     const options = { signal: listeners.signal };
+    document.addEventListener("click", event => {
+        const button = event.target.closest?.(".study button[data-open-attachment]");
+        if (button) setTriggerValue("open_attachment", button.dataset.openAttachment);
+    }, options);
     const live = parentElement.liveFilter ??= { edit: null, timer: null };
     const selector = '.study form[data-live-filter] input[type="search"]';
 

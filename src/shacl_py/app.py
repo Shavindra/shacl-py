@@ -12,6 +12,7 @@ import streamlit as st
 import yaml
 from jinja2 import Environment, FileSystemLoader
 
+from shacl_py.attachments import attachment_rows
 from shacl_py.attributes import (
     annotation_values,
     attribute_groups,
@@ -259,7 +260,17 @@ def labels(item):
     ]
 
 
-def browse(items, stored, base, brand, params, collections, project):
+def browse(
+    items, stored, base, brand, params, collections, project, attachment_request=None
+):
+    def attachments(records):
+        return attachment_rows(
+            base,
+            records,
+            desktop=os.environ.get("SHACL_PY_LOCAL_DESKTOP") == "1",
+            requested=attachment_request,
+        )
+
     papers = [i for i in items if i.is_publication]
     datasets = [i for i in items if i.is_dataset]
     keys = dataset_keys(papers, datasets)
@@ -301,7 +312,13 @@ def browse(items, stored, base, brand, params, collections, project):
     def related(i):
         return neighbours(i, items)
 
-    reference_keys = {key_for(p) for p in papers if p.fields.get("bibliography")}
+    reference_keys = {
+        key_for(p)
+        for p in papers
+        if p.fields.get("bibliography")
+        or p.fields.get("attachments")
+        or (isinstance(p.source, Catalogue) and p.key in p.source.reference_ids)
+    }
     paper_keys = {
         key_for(p)
         for p in papers
@@ -468,6 +485,7 @@ def browse(items, stored, base, brand, params, collections, project):
                     context,
                     collection=collection,
                     detail=detail,
+                    attachments=attachments(group.members.values()) if group else [],
                     subject_links=subject_links,
                     related_entries=project.index.links_for(
                         {"section": section, "entry": detail.get("entry")}
@@ -491,6 +509,7 @@ def browse(items, stored, base, brand, params, collections, project):
                 rows=rows,
                 selected=selected,
                 row=rows.get(selected),
+                attachments=attachments([rows[selected]]) if selected in rows else [],
                 related_entries=project.index.links_for(
                     {"section": section, "entry": selected}
                 ),
@@ -604,6 +623,7 @@ def browse(items, stored, base, brand, params, collections, project):
                     related,
                     lambda d: count_label(*dataset_summary(d)),
                     base,
+                    attachments,
                 ),
             )
         )
@@ -842,6 +862,7 @@ def browse(items, stored, base, brand, params, collections, project):
     context.update(
         {
             "shown": shown,
+            "attachments": attachments([item.fields]) if item else [],
             "global_ds": global_ds,
             "techniques": sorted(
                 index.acquisition.items(), key=lambda pair: pair[1].casefold()
@@ -1319,6 +1340,7 @@ def reference_view(
     related,
     summary,
     base,
+    attachments,
 ):
     """Group the imported bibliographic records and their linked catalogue entries."""
     unique = {}
@@ -1384,6 +1406,7 @@ def reference_view(
             found[0][0] if found else next((r for r in records if r.has_folder), None)
         )
         panel = {
+            "attachments": attachments([record.fields for record in records]),
             "pid": field(paper, "pid", "@id", "identifier") or paper.key,
             "title": paper.label,
             "authors": author_line(paper),
@@ -1590,12 +1613,36 @@ def linked_panel(owner, linked, route, paper, page=None):
 
 @st.fragment
 def viewer(items, stored, base, brand, collections, project):
-    params = current_route()
+    params, attachment_request = current_route()
     if params is not None:
         try:
-            browse(items, stored, base, brand, params, collections, project)
+            browse(
+                items,
+                stored,
+                base,
+                brand,
+                params,
+                collections,
+                project,
+                attachment_request,
+            )
         except (OSError, ValueError) as error:
             st.error(str(error))
+
+
+@st.fragment(run_every=2)
+def sync_project(base, project):
+    """Refresh the catalogue after its installed local provider publishes an update."""
+    state = st.session_state.setdefault("project_sync_state", {})
+    try:
+        changed, messages = project.sync_local_files(base, state)
+    except (ImportError, OSError, TypeError, ValueError) as error:
+        st.warning(f"Catalogue sync: {error}")
+        return
+    for message in messages:
+        st.warning(message)
+    if changed:
+        st.rerun()
 
 
 def main():
@@ -1608,6 +1655,8 @@ def main():
         st.error(str(error))
         return
     st.set_page_config(page_title=brand["page_title"], layout="wide")
+    if project.catalogue_sync and os.environ.get("SHACL_PY_LOCAL_DESKTOP") == "1":
+        sync_project(base, project)
     records, errors = load_records(
         root,
         metalad=os.environ.get("SHACL_PY_METALAD") == "1",

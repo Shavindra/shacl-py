@@ -6,7 +6,7 @@ abstract: "Configurable catalogue viewer with DataLad research templates."
 authors:
   - family-names: "Ghonaduwage"
     given-names: "Shavi"
-version: 0.4.1b14
+version: 0.4.1b15
 license: MIT
 repository-code: "https://github.com/Shavindra/shacl-py"
 keywords:

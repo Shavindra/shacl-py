@@ -1,6 +1,6 @@
-{% macro fields(record) -%}
+{% macro fields(record, exclude=()) -%}
 <dl class="collection-fields">
-  {% for key, value in record.items() %}
+  {% for key, value in record.items() if key not in exclude %}
   <div><dt>{{ collection.field_labels.get(key, key) }}</dt><dd>{{ field_value(value) }}</dd></div>
   {% endfor %}
 </dl>
