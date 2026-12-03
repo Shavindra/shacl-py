@@ -53,7 +53,9 @@ field_labels:
   source_label: Source label
   organisms: Organism records
   taxon_id: Taxon
+  strain: Strain
   cell_type: Cell type
+  condition: Condition
   morphology: Morphology
   images: Images
   path: Path
@@ -79,6 +81,9 @@ field_labels:
   release: Release
 presentation:
   starred: highlighted
+  aliases: source_labels
+  summary: description
+  filter_placeholder: Filter by name, GO term, DOI
   notes:
     field: overviews
     fields: [overview_composition, overview_structure, overview_shape]
@@ -92,7 +97,14 @@ presentation:
     provider: EMBL-EBI QuickGO
     licence: CC BY 4.0
     licence_url: https://creativecommons.org/licenses/by/4.0/
-  variants: {field: organisms, id_field: id, group_field: taxon_id, label_field: name, label: Organism, plural: organisms}
+  variants:
+    field: organisms
+    id_field: id
+    group_field: taxon_id
+    label_field: name
+    label: Organism
+    plural: organisms
+    context_fields: [strain, cell_type, condition, conditions]
   images: images
   references: references
   unassigned_references: unassigned_references

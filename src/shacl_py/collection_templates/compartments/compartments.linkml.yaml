@@ -74,7 +74,10 @@ classes:
       id: {required: true, description: Permanent unique ID that model parameters can refer to.}
       taxon_id: {required: true}
       name: {description: Organism name.}
+      strain: {}
       cell_type: {}
+      condition: {range: Any, inlined: true}
+      conditions: {range: Any, inlined: true}
       description: {description: Structural description.}
       composition: {description: Chemical or molecular constituents.}
       shape: {description: Observed morphology.}
@@ -104,9 +107,14 @@ classes:
 
   Image:
     attributes:
+      kind: {}
       path: {}
       url: {}
-      figure: {}
+      caption: {}
+      alt_text: {}
+      credit: {}
+      licence: {}
+      figure: {range: Any, inlined: true}
       panel: {}
       dataset_id: {}
       modality: {}

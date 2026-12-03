@@ -334,6 +334,24 @@
       "additionalProperties": false,
       "description": "",
       "properties": {
+        "alt_text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "caption": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "credit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "dataset_id": {
           "type": [
             "string",
@@ -341,6 +359,22 @@
           ]
         },
         "figure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Any"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "licence": {
           "type": [
             "string",
             "null"
@@ -486,6 +520,26 @@
             "null"
           ]
         },
+        "condition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Any"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "conditions": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Any"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "description": {
           "description": "Structural description.",
           "type": [
@@ -546,6 +600,12 @@
         },
         "shape": {
           "description": "Observed morphology.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "strain": {
           "type": [
             "string",
             "null"

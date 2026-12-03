@@ -6,6 +6,7 @@ import yaml
 
 from shacl_py.cli import main
 from shacl_py.collection import CONFIG, load_collections
+from shacl_py.collection_view import detail_view
 from shacl_py.records import load_records
 
 
@@ -156,3 +157,23 @@ def test_bundled_compartments_template_installs_by_name(tmp_path):
     assert (installed / "compartments.schema.json").is_file()
     assert (project / "collections/compartments.yaml").is_file()
     assert main(["validate", str(project)]) == 0
+
+
+def test_compartment_alias_organism_context_and_image_credit(tmp_path):
+    assert main(["setup", str(tmp_path), "--template", "compartments"]) == 0
+    data = tmp_path / "collections/compartments.yaml"
+    records = yaml.safe_load(data.read_text())
+    vacuole = records["compartments"][0]
+    vacuole["source_labels"] = ["lysosome-like compartment"]
+    organism = vacuole["organisms"][0]
+    organism.update(strain="S288C", conditions={"medium": "YPD"})
+    organism["images"] = [{"figure": 2, "caption": "Example image", "credit": "Lab"}]
+    data.write_text(yaml.safe_dump(records))
+
+    collections, errors, _ = load_collections(tmp_path)
+    assert not errors
+    detail = detail_view(collections[0], {"filter": "lysosome-like"})
+    assert [group.name for group in detail["shown"]] == ["vacuole"]
+    assert ("Strain", "S288C") in detail["variant_context"]
+    assert ("Conditions", {"medium": "YPD"}) in detail["variant_context"]
+    assert detail["images"][0]["credit"] == "Lab"
