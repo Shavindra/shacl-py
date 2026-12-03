@@ -1,0 +1,20 @@
+adapter: research
+home: [references, papers, datasets, records, collections]
+navigation:
+  references: Reference list
+  papers: Papers
+  datasets: Datasets
+  collections: Collections
+  records: Records
+  terms: Terms
+  graph: Graph
+graph_types:
+  research.publications: Paper
+  research.datasets: Dataset
+integrations: [zotero]
+relationships:
+  - {from: research.publications, field: figures.related_datasets, to: research.datasets, label: Related data}
+  - {from: research.publications, field: paper_images.related_datasets, to: research.datasets, label: Related data}
+  - {from: research.publications, field: '@review_outputs', to: research.datasets, label: Output}
+  - {from: research.publications, field: dataset_links, value: dataset, label_from: role, to: research.datasets, label: Uses}
+  - {from: research.datasets, field: source_datasets, to: research.datasets, label: Derived from, inverse: Derived dataset}

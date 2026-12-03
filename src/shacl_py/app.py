@@ -51,6 +51,7 @@ from shacl_py.methods import (
 )
 from shacl_py.native import declared_title
 from shacl_py.navigation import current_route, url
+from shacl_py.project import load_project, project_root
 from shacl_py.records import load_records
 from shacl_py.sources import doi_identifier, source_url
 from shacl_py.study import person_names
@@ -258,7 +259,7 @@ def labels(item):
     ]
 
 
-def browse(items, stored, base, brand, params, collections):
+def browse(items, stored, base, brand, params, collections, project):
     papers = [i for i in items if i.is_publication]
     datasets = [i for i in items if i.is_dataset]
     keys = dataset_keys(papers, datasets)
@@ -310,12 +311,12 @@ def browse(items, stored, base, brand, params, collections):
     }
     listed_papers = [p for p in papers if key_for(p) in paper_keys]
     sections = {
-        name: group
-        for name, group in [
-            ("Papers", listed_papers),
-            ("Datasets", datasets),
-            ("Records", others),
-        ]
+        key: group
+        for key, group in (
+            ("papers", listed_papers),
+            ("datasets", datasets),
+            ("records", others),
+        )
         if group
     }
     selected_item = next(
@@ -326,38 +327,44 @@ def browse(items, stored, base, brand, params, collections):
         ),
         None,
     )
-    collection_sections = {collection.section: collection for collection in collections}
+    collection_sections = {c.section: c for c in collections}
+    counts = {key: len({key_for(i) for i in group}) for key, group in sections.items()}
+    if papers:
+        counts["references"] = len(reference_keys)
+    if papers or datasets:
+        counts["terms"] = None
+    if items or any(project.graph_kind(c.key, c.title) for c in collections):
+        counts["graph"] = None
+    views = {}
+    for key, title in project.navigation.items():
+        if key == "collections":
+            for c in collections:
+                views[c.section] = c.title
+                counts[c.section] = len(c.groups) if c.presentation else len(c.entries)
+        elif key in counts:
+            views[key] = title
+    routes = {key: key for key in counts}
+    for c in collections:
+        if c.section in views or params.get("entry") in c.entries:
+            routes[c.section] = c.section
+            routes.setdefault(c.key, c.section)
     default = next(
-        (name for name, group in sections.items() if selected_item in group),
+        (key for key, group in sections.items() if selected_item in group),
         None,
     )
-    if (
-        default is None
-        and reference_keys
-        and (selected_item is None or selected_item.is_publication)
-    ):
-        default = "Reference list"
+    if default is None and selected_item in papers and "references" in views:
+        default = "references"
     if default is None:
-        default = next(iter(sections), next(iter(collection_sections), None))
+        default = project.default_view(views, counts)
     requested = params.get("section")
-    routes = {name.lower(): name for name in sections}
-    if papers:
-        routes["references"] = "Reference list"
-    if papers or datasets:
-        routes["terms"] = "Terms"
-    if items:
-        routes["graph"] = "Graph"
-    for c in collections:
-        routes[c.section] = c.section
-        routes.setdefault(c.key, c.section)
     section = routes.get(requested) if requested else default
     if (
-        (section in ("Papers", "Reference list") or requested == "papers")
+        (section in ("papers", "references") or requested == "papers")
+        and "references" in views
         and selected_item in papers
         and key_for(selected_item) not in paper_keys
     ):
-        # A reference-only paper opens in the Reference list.
-        section = "Reference list"
+        section = "references"
         params = {
             **params,
             "ref": params.get("ref") or reference_key(key_for(selected_item)),
@@ -381,74 +388,36 @@ def browse(items, stored, base, brand, params, collections):
     }
     nav = [
         (
-            name,
+            title,
             url(
-                facet_route if name in ("Papers", "Datasets") else {},
-                section=name.lower(),
-                q=shared_query,
+                facet_route if key in ("papers", "datasets") else {},
+                section=key,
+                q=(q if key == section else shared_query) or None,
             ),
-            len({key_for(i) for i in group}),
-            name == section,
+            counts[key],
+            key == section,
         )
-        for name, group in sections.items()
+        for key, title in views.items()
     ]
-    records_tab = nav.pop() if others else None
-    if papers:
-        nav.insert(
-            0,
-            (
-                "Reference list",
-                url({}, section="references", q=shared_query or None),
-                len(reference_keys),
-                section == "Reference list",
-            ),
-        )
-    nav.extend(
-        (
-            c.title,
-            url(
-                {},
-                section=c.section,
-                q=q if section == c.section else shared_query or None,
-            ),
-            len(c.groups) if c.presentation else len(c.entries),
-            section == c.section,
-        )
-        for c in collections
-    )
-    if records_tab:
-        nav.append(records_tab)
-    if papers or datasets:
-        nav.append(
-            (
-                "Terms",
-                url({}, section="terms", q=shared_query or None),
-                None,
-                section == "Terms",
-            )
-        )
-    if items:
-        nav.append(
-            (
-                "Graph",
-                url({}, section="graph", q=shared_query or None),
-                None,
-                section == "Graph",
-            )
-        )
     context = {
         "brand": brand,
         "params": params,
         "section": section,
         "url": url,
         "nav": nav,
+        "views": views,
+        "graph_types": project.graph_types,
+        "search_label": "Search papers, datasets, files"
+        if project.adapter == "research"
+        else "Search records",
+        "links_for": project.index.links_for,
         "grouped_terms": grouped_terms,
         "topic_terms": topic_terms,
     }
     if section is None:
         st.html(template.render(context))
         return
-    if section == "Terms":
+    if section == "terms":
         subject, term, keyword = (
             params.get(k, "") for k in ("subject", "term", "keyword")
         )
@@ -478,7 +447,7 @@ def browse(items, stored, base, brand, params, collections):
             detail = detail_view(collection, params)
             group = detail.get("group")
             subject_links = {}
-            if group:
+            if group and "terms" in views:
                 refs = [
                     *group.terms,
                     *group.members,
@@ -500,6 +469,12 @@ def browse(items, stored, base, brand, params, collections):
                     collection=collection,
                     detail=detail,
                     subject_links=subject_links,
+                    related_entries=project.index.links_for(
+                        {"section": section, "entry": detail.get("entry")}
+                    ),
+                    graph_entry=detail.get("entry")
+                    if project.graph_kind(collection.key, collection.title)
+                    else None,
                 )
             )
             return
@@ -516,12 +491,29 @@ def browse(items, stored, base, brand, params, collections):
                 rows=rows,
                 selected=selected,
                 row=rows.get(selected),
+                related_entries=project.index.links_for(
+                    {"section": section, "entry": selected}
+                ),
+                graph_entry=selected
+                if project.graph_kind(collection.key, collection.title)
+                else None,
             )
         )
         return
-    if section == "Graph":
+    if section == "graph":
         graph = record_graph(
-            items, key_for, selected=selected_item, label=params.get("label"), query=q
+            items,
+            key_for,
+            selected=selected_item,
+            label=params.get("label"),
+            query=q,
+            project=project,
+            collection_focus={
+                "section": f"collection/{params['collection']}",
+                "entry": params["entry"],
+            }
+            if params.get("collection") and params.get("entry")
+            else None,
         )
         relation = params.get("relation", "")
         predicates = {predicate for _, predicate, _ in graph.edges}
@@ -543,7 +535,7 @@ def browse(items, stored, base, brand, params, collections):
             network(data=graph.network_data(), key="record_network")
         return
     scope = sections.get(section, [])
-    global_ds = section == "Datasets"
+    global_ds = section == "datasets"
 
     @cache
     def listing(i, directory="."):
@@ -596,7 +588,7 @@ def browse(items, stored, base, brand, params, collections):
     def roles(i):
         return [related(p)[i] for p in papers if i in related(p) and related(p)[i]]
 
-    if section == "Reference list":
+    if section == "references":
         st.html(
             template.render(
                 context,
@@ -728,14 +720,14 @@ def browse(items, stored, base, brand, params, collections):
             for f in file_facets(i)
         )
 
-    if section in ("Papers", "Datasets"):
+    if section in ("papers", "datasets"):
         for member in [*papers, *datasets]:
             record_facets(member)
         for member in [*papers, *datasets]:
             file_facets(member)
 
     tag = params.get("tag", "All")
-    can_star = section in ("Papers", "Datasets") or any(is_starred(i) for i in scope)
+    can_star = section in ("papers", "datasets") or any(is_starred(i) for i in scope)
     starred_only = can_star and params.get("starred") == "1"
     filter_words = params.get("filter", "").casefold().split()
     sidebar_route = {
@@ -784,7 +776,7 @@ def browse(items, stored, base, brand, params, collections):
         ds = linked_items(i, datasets)
         if (
             facet_route
-            and section in ("Papers", "Datasets")
+            and section in ("papers", "datasets")
             and not matches_facets(i)
             and (not i.is_publication or not any(matches_facets(d) for d in ds))
         ):
@@ -818,7 +810,7 @@ def browse(items, stored, base, brand, params, collections):
                     tag=tag,
                     view=params.get("view")
                     if params.get("view") in ("methods", "terms")
-                    and section in ("Papers", "Datasets")
+                    and section in ("papers", "datasets")
                     else None,
                 ),
                 "starred": is_starred(i),
@@ -834,7 +826,7 @@ def browse(items, stored, base, brand, params, collections):
                 "annotations": annotation_values(i.fields),
             }
         )
-    if section in ("Papers", "Datasets"):
+    if section in ("papers", "datasets"):
         unique = {}
         for row in shown:
             key = key_for(row["item"])
@@ -858,7 +850,7 @@ def browse(items, stored, base, brand, params, collections):
                 index.compartments.items(), key=lambda pair: pair[1].casefold()
             ),
             "facet_route": facet_route,
-            "show_facets": section in ("Papers", "Datasets")
+            "show_facets": section in ("papers", "datasets")
             and bool(index.acquisition or index.compartments or facet_route),
             "facet_args": {
                 **sidebar_route,
@@ -1597,18 +1589,19 @@ def linked_panel(owner, linked, route, paper, page=None):
 
 
 @st.fragment
-def viewer(items, stored, base, brand, collections):
+def viewer(items, stored, base, brand, collections, project):
     params = current_route()
     if params is not None:
         try:
-            browse(items, stored, base, brand, params, collections)
+            browse(items, stored, base, brand, params, collections, project)
         except (OSError, ValueError) as error:
             st.error(str(error))
 
 
 def main():
     root = Path(os.environ.get("SHACL_PY_ROOT", ".")).absolute()
-    base = (root if root.is_dir() else root.parent).resolve()
+    base = project_root(root)
+    project = load_project(base)
     try:
         brand = branding(base)
     except TypeError as error:
@@ -1616,7 +1609,10 @@ def main():
         return
     st.set_page_config(page_title=brand["page_title"], layout="wide")
     records, errors = load_records(
-        root, metalad=os.environ.get("SHACL_PY_METALAD") == "1"
+        root,
+        metalad=os.environ.get("SHACL_PY_METALAD") == "1",
+        project=project,
+        include_linked=True,
     )
     for error in errors:
         st.error(error)
@@ -1625,7 +1621,7 @@ def main():
     if items or collections:
         st.html(assets / "browser.css")
         with st.container(key="shacl_viewer"):
-            viewer(items, file_metadata(records), base, brand, collections)
+            viewer(items, file_metadata(records), base, brand, collections, project)
     else:
         st.info("No metadata found.")
 

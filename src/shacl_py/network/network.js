@@ -2,9 +2,12 @@ import "./vendor/d3-7.9.0.min.js";
 
 const d3 = globalThis.d3;
 const marks = {
-    Paper: d3.symbol().type(d3.symbolCircle).size(265)(),
-    Dataset: d3.symbol().type(d3.symbolSquare).size(245)(),
-    Label: d3.symbol().type(d3.symbolDiamond).size(125)(),
+    record: d3.symbol().type(d3.symbolCircle).size(240)(),
+    "record-square": d3.symbol().type(d3.symbolSquare).size(235)(),
+    "record-triangle": d3.symbol().type(d3.symbolTriangle).size(235)(),
+    paper: d3.symbol().type(d3.symbolCircle).size(265)(),
+    dataset: d3.symbol().type(d3.symbolSquare).size(245)(),
+    label: d3.symbol().type(d3.symbolDiamond).size(125)(),
 };
 
 function caption(title) {
@@ -72,13 +75,13 @@ export default function ({parentElement, data}) {
         .attr("d", edgePath);
     links.append("title").text(edge => edge.predicate);
     const points = layer.append("g").selectAll("a").data(nodes).join("a")
-        .attr("class", node => `node ${node.kind.toLowerCase()}${node.focused ? " focused" : ""}`)
+        .attr("class", node => `node ${node.marker}${node.focused ? " focused" : ""}`)
         .attr("href", node => node.id)
         .attr("aria-label", node => `${node.kind} · ${node.label}`)
         .attr("transform", node => `translate(${node.x},${node.y})`);
     points.append("title").text(node => node.label);
     points.append("circle").attr("class", "halo").attr("r", 15);
-    points.append("path").attr("class", "mark").attr("d", node => marks[node.kind]);
+    points.append("path").attr("class", "mark").attr("d", node => marks[node.marker]);
     points.append("text").attr("y", 27).selectAll("tspan").data(node => node.lines).join("tspan")
         .attr("x", 0).attr("dy", (_, i) => i ? "1.1em" : 0).text(line => line);
 

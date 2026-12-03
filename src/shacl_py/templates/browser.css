@@ -335,6 +335,9 @@
 .study .graph-legend{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:10px 0 6px;padding:0;list-style:none;font-size:13px}
 .study .graph-legend li{display:flex;align-items:center;gap:6px}
 .study .graph-legend li::before{content:"";width:10px;height:10px;display:inline-block}
+.study .graph-legend .record::before{border-radius:50%;background:#e4e6f4;border:1.5px solid #535a87}
+.study .graph-legend .record-square::before{background:#d7edeb;border:1.5px solid #22665e}
+.study .graph-legend .record-triangle::before{background:#896429;clip-path:polygon(50% 0,100% 100%,0 100%)}
 .study .graph-legend .paper::before{border-radius:50%;background:#252525}
 .study .graph-legend .dataset::before{background:#d7edeb;border:1.5px solid #22665e}
 .study .graph-legend .label::before{width:8px;height:8px;transform:rotate(45deg);background:#f7e8cc;border:1.5px solid #896429}
@@ -453,3 +456,5 @@
 .study .panel-grid .figure-preview{height:auto;aspect-ratio:1}
 .study .panel-grid img{object-fit:cover}
 .study .panel-grid figcaption{gap:2px;margin-top:6px;font-size:12px}
+.study .record-links{margin:8px 0}
+.study .record-links ul{padding-left:1.5em}

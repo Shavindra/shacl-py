@@ -1,0 +1,24 @@
+extends: generic
+navigation:
+  collections: Collections
+  graph: Connections
+graph_types:
+  instruments: Instrument
+  manuals: Manual
+collections:
+  instruments:
+    title: Instruments
+    data: records.yaml
+    schema: records.schema.json
+    records: instruments
+  manuals:
+    title: Manuals
+    data: records.yaml
+    schema: records.schema.json
+    records: manuals
+relationships:
+  - from: instruments
+    field: manuals
+    to: manuals
+    label: Documented by
+    inverse: Documents

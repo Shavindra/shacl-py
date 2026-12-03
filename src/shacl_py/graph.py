@@ -1,17 +1,17 @@
-"""Network of papers, datasets and labels declared by their metadata."""
+"""Record networks from the selected project template and metadata sources."""
 
 import re
 from collections import defaultdict
 from dataclasses import dataclass
 
 from shacl_py.browser import (
-    dataset_roles,
     direct_references,
     doi_identifier,
     identifiers,
 )
 from shacl_py.catalogue import Catalogue
 from shacl_py.navigation import url
+from shacl_py.project import bundled
 
 KEYWORD_FIELDS = {
     "keyword",
@@ -75,6 +75,7 @@ class GraphNode:
     kind: str
     label: str
     route: dict
+    marker: str = "record"
 
 
 @dataclass
@@ -92,6 +93,10 @@ class RecordGraph:
             self.focus,
         )
 
+    @property
+    def legend(self):
+        return dict.fromkeys((node.kind, node.marker) for node in self.nodes)
+
     def network_data(self):
         routes = {node: url(node.route) for node in self.nodes}
         return {
@@ -99,6 +104,7 @@ class RecordGraph:
                 {
                     "id": routes[node],
                     "kind": node.kind,
+                    "marker": node.marker,
                     "label": node.label,
                     "focused": node is self.focus,
                 }
@@ -115,7 +121,16 @@ class RecordGraph:
         }
 
 
-def record_graph(items, key_for, *, selected=None, label=None, query=""):
+def record_graph(
+    items,
+    key_for,
+    *,
+    selected=None,
+    label=None,
+    query="",
+    project=None,
+    collection_focus=None,
+):
     """Merge record aliases and resolve identifiers within their metadata source."""
     records = {}
     labels = {}
@@ -126,10 +141,13 @@ def record_graph(items, key_for, *, selected=None, label=None, query=""):
     matches = set()
     edges = {}
     query = query.strip().casefold()
+    types = project.graph_types if project else bundled("research")["graph_types"]
+    by_route = {}
     for item in items:
-        if not (item.is_publication or item.is_dataset):
+        kind = types.get(item.research_type)
+        if not kind:
             continue
-        kind = "Paper" if item.is_publication else "Dataset"
+        marker = "paper" if item.is_publication else "dataset"
         key = key_for(item)
         ids = identifiers(item.fields)
         if key is item and ids:
@@ -140,8 +158,9 @@ def record_graph(items, key_for, *, selected=None, label=None, query=""):
             )
             key = ("record", None if global_id(identity) else item.ref, identity)
         node = records.setdefault(
-            (kind, key), GraphNode(kind, str(item.label), item.route)
+            (kind, key), GraphNode(kind, str(item.label), item.route, marker)
         )
+        by_route[url(item.route)] = node
         node_for[item] = inline[id(item.fields)] = node
         if isinstance(key, tuple) and key[0] in ("dataset", "doi"):
             ids.add(key[1])
@@ -156,7 +175,8 @@ def record_graph(items, key_for, *, selected=None, label=None, query=""):
             matches.add(node)
         for text in metadata_labels(item.fields):
             tag = labels.setdefault(
-                text, GraphNode("Label", text, {"section": "graph", "label": text})
+                text,
+                GraphNode("Label", text, {"section": "graph", "label": text}, "label"),
             )
             edges[node, "Labelled", tag] = None
             if query and (query in text.casefold() or query in "label"):
@@ -194,8 +214,11 @@ def record_graph(items, key_for, *, selected=None, label=None, query=""):
 
     for item, node in node_for.items():
         links = list(direct_references(item.fields))
-        if isinstance(item.source, Catalogue) and item.is_publication:
-            links.extend((role, target) for target, role in dataset_roles(item))
+        if isinstance(item.source, Catalogue):
+            declared = item.source.links.get(item.key, ())
+            declared_fields = {rule.field for rule, _, _ in declared}
+            links = [(name, ref) for name, ref in links if name not in declared_fields]
+            links.extend((label, target) for _, target, label in declared)
         for predicate, target in linked_records(item, links):
             edges[node, predicate, target] = None
         reverse = item.fields.get("@reverse")
@@ -203,9 +226,35 @@ def record_graph(items, key_for, *, selected=None, label=None, query=""):
             for predicate, source in linked_records(item, direct_references(reverse)):
                 edges[source, predicate, node] = None
 
+    if project and project.index:
+        markers = ("record", "record-square", "record-triangle")
+        collection_markers = {
+            key: markers[i % len(markers)] for i, key in enumerate(project.collections)
+        }
+        for record in project.index.records:
+            kind = project.graph_kind(record.type_key, record.group)
+            if record.source or not kind:
+                continue
+            node = GraphNode(
+                kind, record.label, record.route, collection_markers[record.type_key]
+            )
+            records[record] = by_route[url(node.route)] = node
+            if query and any(
+                query in value.casefold()
+                for value in (record.identifier, record.label, kind)
+            ):
+                matches.add(node)
+        for origin, predicate, target in project.index.edges:
+            source_node = by_route.get(url(origin.route))
+            target_node = by_route.get(url(target.route))
+            if source_node and target_node:
+                edges[source_node, predicate, target_node] = None
+
     nodes = [*records.values(), *labels.values()]
     focus = labels.get(label) if label is not None else node_for.get(selected)
-    if selected is not None or label is not None or query:
+    if collection_focus:
+        focus = by_route.get(url(collection_focus))
+    if selected is not None or label is not None or query or collection_focus:
         centres = {focus} if focus else matches
         visible = set(centres)
         selected_edges = []

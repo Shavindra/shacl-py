@@ -13,6 +13,9 @@
 .node { cursor: pointer; outline: none; }
 .node text { text-anchor: middle; fill: #252525; stroke: #fafaf9; stroke-width: 3px; paint-order: stroke; }
 .node .mark { stroke-width: 1.6; }
+.record .mark { fill: #e4e6f4; stroke: #535a87; }
+.record-square .mark { fill: #d7edeb; stroke: #22665e; }
+.record-triangle .mark { fill: #f7e8cc; stroke: #896429; }
 .paper .mark { fill: #252525; stroke: #252525; }
 .dataset .mark { fill: #d7edeb; stroke: #22665e; }
 .label .mark { fill: #f7e8cc; stroke: #896429; }

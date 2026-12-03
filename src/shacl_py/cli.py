@@ -119,7 +119,13 @@ def main(argv=None, *, review_layout=None):
         "setup", help="Set up and validate linked project metadata"
     )
     setup.add_argument("path", nargs="?", type=Path, default=Path("."))
-    setup.add_argument(
+    templates = setup.add_mutually_exclusive_group()
+    templates.add_argument(
+        "--project-template",
+        metavar="NAME_OR_PATH",
+        help="Select research, generic or a project-relative template manifest",
+    )
+    templates.add_argument(
         "--template",
         default="project",
         metavar="NAME_OR_PATH",
@@ -265,6 +271,14 @@ def main(argv=None, *, review_layout=None):
         )
     args = parser.parse_args(argv)
     try:
+        if args.command in ("add-datasets", "import-bib", "zotero"):
+            from shacl_py.project import load_project
+
+            project = load_project(args.project.resolve())
+            if project.adapter != "research":
+                raise ValueError(f"{args.command} requires the research adapter")
+            if args.command == "zotero" and "zotero" not in project.integrations:
+                raise ValueError("Zotero is disabled in this project template")
         if args.command == "add-datasets":
             from shacl_py.paper_review import add_datasets
 
@@ -307,6 +321,23 @@ def main(argv=None, *, review_layout=None):
                 print(f"Updated {path}")
             return 0
         if args.command == "setup":
+            if args.project_template:
+                from shacl_py.collection_setup import select_project_template
+
+                if any(
+                    (
+                        args.data,
+                        args.title,
+                        args.description,
+                        args.data_folder,
+                        args.papers_folder,
+                    )
+                ):
+                    parser.error(
+                        "--project-template selects the catalogue configuration"
+                    )
+                select_project_template(args.path.resolve(), args.project_template)
+                return 0
             if args.template not in ("project", "paper-review"):
                 from shacl_py.collection import resolve_template
                 from shacl_py.collection_setup import setup_collection

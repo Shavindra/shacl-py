@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "shacl-py"
-version = "0.4.1b13"
-description = "Minimal Python viewer for DataLad Concepts metadata"
+version = "0.4.1b14"
+description = "Configurable catalogue viewer with DataLad research templates"
 readme = "README.md"
 requires-python = ">=3.14"
 license = "MIT"

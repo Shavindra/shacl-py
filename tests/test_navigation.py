@@ -640,3 +640,27 @@ def test_figure_card_typography(page, tmp_path):
         for field in ("p", "dt", "dd", "a"):
             expect(card.locator(field).first).to_have_css("font-size", "12.5px")
         expect(card.locator(".figure-title")).to_have_css("font-size", "13px")
+
+
+def test_equipment_template_record_and_graph_navigation(page):
+    root = Path(__file__).resolve().parents[1] / "examples/equipment-inventory"
+    with serve_project(root) as address:
+        page.goto(address)
+        nav = page.locator(".study header nav")
+        expect(nav.get_by_role("link")).to_have_count(3)
+        expect(page.get_by_role("heading", name="Bench multimeter")).to_be_visible()
+        page.get_by_role("link", name="Multimeter service guide", exact=True).click()
+        expect(
+            page.get_by_role("heading", name="Multimeter service guide")
+        ).to_be_visible()
+        page.get_by_role("link", name="View in graph").click()
+        expect(
+            page.get_by_role("heading", name="Multimeter service guide")
+        ).to_be_visible()
+        expect(page.locator(".graph-legend")).to_contain_text("Instrument")
+        expect(page.locator(".graph-legend")).to_contain_text("Manual")
+        page.get_by_text("List relationships").click()
+        row = page.get_by_role("row").filter(has_text="Documented by")
+        row.get_by_role("link", name="Bench multimeter").click()
+        expect(page.get_by_role("heading", name="Bench multimeter")).to_be_visible()
+        expect(nav.get_by_role("link", name="Connections")).to_be_visible()

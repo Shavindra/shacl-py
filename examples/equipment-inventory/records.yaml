@@ -1,0 +1,7 @@
+instruments:
+  - id: meter-01
+    name: Bench multimeter
+    manuals: [guide-01]
+manuals:
+  - id: guide-01
+    name: Multimeter service guide

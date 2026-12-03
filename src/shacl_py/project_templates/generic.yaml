@@ -1,0 +1,5 @@
+adapter: collections
+navigation:
+  collections: Collections
+  graph: Graph
+graph_types: {'*': true}

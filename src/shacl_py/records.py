@@ -10,7 +10,7 @@ import yaml
 
 from shacl_py.catalogue import SCHEMAS, Catalogue, record_validator, validate_catalogue
 from shacl_py.catalogue_files import catalogue_parts, merged_catalogue
-from shacl_py.collection import CONFIG, Collection, load_collections
+from shacl_py.collection import Collection, load_collections
 from shacl_py.files import (
     FILE_PATTERN_SLOTS,
     IGNORED,
@@ -20,6 +20,8 @@ from shacl_py.files import (
     read_metadata,
 )
 from shacl_py.native import MetadataSource, entities, read_sources, read_store
+from shacl_py.project import RESEARCH_TYPES, load_project, project_root
+from shacl_py.project_links import ProjectLinks
 from shacl_py.sources import METADATA_FILES
 
 __all__ = [
@@ -104,39 +106,66 @@ def validate_file_patterns(rules: dict):
 
 
 def load_records(
-    root: Path, *, metalad=False
+    root: Path, *, metalad=False, project=None, include_linked=False
 ) -> tuple[list[Paper | Catalogue | MetadataSource | Collection], list[str]]:
+    base = project_root(root)
+    try:
+        project = project or load_project(base)
+    except (OSError, ValueError, TypeError) as error:
+        return [], [str(error)]
     single_file = root.is_file() or (root.is_symlink() and not root.is_dir())
+    research = project.adapter == "research"
+    records, errors = [], []
     if single_file:
         if metalad:
             raise ValueError("--metalad requires a dataset directory")
         path = root.parent.resolve() / root.name
-        project = next((p for p in path.parents if (p / CONFIG).is_file()), None)
-        if project is not None:
-            collections, errors, claimed = load_collections(project, only=path)
-            if path in claimed:
-                return collections, errors
-        if path.name not in METADATA_FILES and path.suffix not in (".json", ".jsonl"):
+        collections, errors, claimed = load_collections(
+            base, only=path, project=project
+        )
+        linked_collections = any(
+            r.source not in RESEARCH_TYPES or r.target not in RESEARCH_TYPES
+            for r in project.relationships
+        )
+        if path in claimed:
+            if linked_collections:
+                # A single file can refer to records in the rest of the project.
+                all_records, errors = load_records(base, project=project)
+                if include_linked:
+                    if collections:
+                        project.home = collections[0].section
+                    return all_records, errors
+            else:
+                project.index = ProjectLinks(project, collections, base)
+            return collections, errors
+        if not research or (
+            path.name not in METADATA_FILES and path.suffix not in (".json", ".jsonl")
+        ):
             raise ValueError(f"{path}: expected a metadata file")
         paths, root = [path], path.parent
     else:
         root = root.resolve()
         if not root.is_dir():
             raise ValueError(f"{root}: not a directory")
-        paths = [] if metalad else discover(root, METADATA_FILES)
-    records, errors = [], []
-    if not single_file:
+        if metalad and not research:
+            raise ValueError("--metalad requires the research adapter")
+        paths = []
         if not metalad:
-            collections, errors, claimed = load_collections(root)
+            collections, errors, claimed = load_collections(root, project=project)
             records.extend(collections)
-            paths = [path for path in paths if path not in claimed]
-        try:
-            records.extend(read_store(root))
-        except (OSError, TypeError, ValueError, RuntimeError) as error:
-            errors.append(f"{root}: could not read MetaLad metadata: {error}")
+            if research:
+                paths = [
+                    path
+                    for path in discover(root, METADATA_FILES)
+                    if path not in claimed
+                ]
+        if research:
+            try:
+                records.extend(read_store(root))
+            except (OSError, TypeError, ValueError, RuntimeError) as error:
+                errors.append(f"{root}: could not read MetaLad metadata: {error}")
         if metalad and not records and not errors:
             errors.append(f"{root}: no stored MetaLad metadata found")
-    validator = record_validator()
     included = set()
     for path in sorted(
         (p for p in paths if p.name == "metadata.yaml"), key=lambda p: len(p.parts)
@@ -151,15 +180,17 @@ def load_records(
                     parts = catalogue_parts(graph, path)
                     included.update(parts)
                     graph = merged_catalogue(graph, parts)
-                validate_catalogue(graph, path.parent)
+                validate_catalogue(
+                    graph, path.parent, relationships=project.relationships
+                )
                 legacy = {
                     key: value for key, value in data.items() if key != "catalogue"
                 }
                 if legacy:
-                    problem = next(validator.iter_errors(legacy), None)
+                    problem = next(record_validator().iter_errors(legacy), None)
                     if problem:
                         raise ValueError(f"legacy record: {problem.message}")
-                records.append(Catalogue(path, graph, data))
+                records.append(Catalogue(path, graph, data, project.relationships))
                 continue
             if (
                 isinstance(data, dict)
@@ -191,7 +222,7 @@ def load_records(
                     )
                 )
                 continue
-            problems = list(validator.iter_errors(data))
+            problems = list(record_validator().iter_errors(data))
             if problems:
                 for error in problems:
                     field = ".".join(map(str, error.absolute_path)) or "record"
@@ -214,6 +245,17 @@ def load_records(
                 records.extend(read_sources(path, root))
             except (OSError, ValueError, TypeError, yaml.YAMLError) as error:
                 errors.append(f"{path}: {error}")
+    if (
+        single_file
+        and linked_collections
+        and any(isinstance(r, Catalogue) for r in records)
+    ):
+        all_records, project_errors = load_records(base, project=project)
+        return (all_records if include_linked else records), list(
+            dict.fromkeys([*errors, *project_errors])
+        )
+    project.index = ProjectLinks(project, records, base)
+    errors.extend(project.index.errors)
     return records, errors
 
 

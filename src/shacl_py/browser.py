@@ -170,6 +170,14 @@ class Item:
         )
 
     @property
+    def research_type(self):
+        if self.is_publication:
+            return "research.publications"
+        if self.is_dataset:
+            return "research.datasets"
+        return None
+
+    @property
     def is_project(self):
         return isinstance(self.source, Catalogue) and self.fields is self.source.data
 
@@ -260,16 +268,10 @@ def dataset_keys(papers, datasets):
 
 
 def dataset_roles(item):
-    for field in ("figures", "paper_images"):
-        for image in item.fields.get(field, []):
-            for dataset in image.get("related_datasets", []):
-                yield dataset, "Related data"
-    for review in item.source.graph.get("reviews", []):
-        if review["publication"] == item.key:
-            for output in review.get("outputs", []):
-                yield output, "Output"
-    for row in item.fields.get("dataset_links", []):
-        yield row["dataset"], row["role"].capitalize()
+    if item.is_publication:
+        for rule, identifier, label in item.source.links.get(item.key, ()):
+            if rule.target == "research.datasets":
+                yield identifier, label
 
 
 def dataset_links(item):
@@ -286,20 +288,18 @@ def neighbours(item, items):
             for other in items
             if other.source is item.source and other is not item
         ]
-        links = dataset_links(item)
+        outgoing = {
+            target: label for _, target, label in item.source.links.get(item.key, ())
+        }
         for other in siblings:
             if item.is_project:
                 result[other] = ""
-            elif other.key in links:
-                result[other] = links[other.key]
-            elif other.key in item.fields.get("source_datasets", []):
-                result[other] = "Derived from"
-            elif item.key in other.fields.get("source_datasets", []):
-                result[other] = "Derived dataset"
-            elif other.kind == "Publication" and item.key in (
-                incoming := dataset_links(other)
-            ):
-                result[other] = incoming[item.key]
+            elif other.key in outgoing:
+                result[other] = outgoing[other.key]
+            else:
+                for rule, target, label in item.source.links.get(other.key, ()):
+                    if target == item.key:
+                        result[other] = rule.inverse or label
     own_ids = identifiers(item.fields)
     own_values = references(item.fields)
     for other in items:

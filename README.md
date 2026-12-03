@@ -1,10 +1,10 @@
 # shacl-py
 
-Minimal Python UI / viewer for metadata described with the DataLad Concepts Toolkit.
-This standalone, read-only Streamlit app is a separate Python implementation
-inspired by [shacl-vue](https://github.com/psychoinformatics-de/shacl-vue),
-developed by the Psychoinformatics team. It uses versioned schemas from the
-[DataLad Concepts Toolkit](https://concepts.datalad.org/).
+shacl-py is a configurable catalogue viewer. A project template supplies the
+record types, navigation and relationships. The bundled research template
+supports [DataLad Concepts](https://concepts.datalad.org/) and MetaLad. Its
+read-only research views take inspiration from the Psychoinformatics team's
+[shacl-vue](https://github.com/psychoinformatics-de/shacl-vue).
 
 ## Install
 
@@ -19,6 +19,50 @@ shacl-py --help
 
 On macOS the optional installer checks the prerequisites and uses the active
 environment. See [Mac and Conda setup](docs/local-setup.md).
+
+## Project templates
+
+Projects without an explicit template use `research`. It provides the reference
+list, paper and dataset views, terms, graph and Zotero integration. `generic`
+starts with project-defined collections and a graph. Select either bundled
+template or a project-relative YAML manifest in `.shacl-py/config.yaml`.
+
+```yaml
+template: research
+collections:
+  compartments:
+    template: .shacl-py/templates/compartments/template.yaml
+    data: research/compartments/compartments.yaml
+```
+
+The top-level template configures the whole project. A template under
+`collections` configures one record type. To select a project template from
+the CLI, run `shacl-py setup . --project-template research`.
+
+The [equipment inventory](examples/equipment-inventory) supplies its own
+[inventory template](examples/equipment-inventory/inventory.yaml). From a
+checkout, try `shacl-py serve examples/equipment-inventory`. Open the bench
+multimeter, follow its service guide and select **Connections** to see the
+same relationship in the graph.
+
+A local manifest can extend `generic`, `research` or another project-relative
+manifest. Set `extends` in the manifest. File paths in manifests and project
+settings start at the project root. Project settings override template settings.
+Collections merge by ID, graph types merge by key, and new relationships append. A rule with the same source, field and target overrides its inherited rule.
+
+| Setting | Meaning |
+|---|---|
+| `collections` | Map of record types and their data, schemas and presentation settings. See [project-selected collections](#project-selected-collections). |
+| `navigation` | Ordered map of view IDs to tab labels. `collections` inserts each collection's own tab. Both templates support `graph`. The research adapter also supplies `papers`, `datasets`, `records`, `references` and `terms`. |
+| `home` | Initial view ID, such as `papers`, `graph` or `collection/instruments`. An ordered list selects the first populated view. The viewer falls back to the first available tab. |
+| `graph_types` | Map each record type to its display name. Use `false` to omit a type, or `'*': true` to include all collections. The research types are `research.publications` and `research.datasets`. |
+| `relationships` | Each rule declares `from`, `field`, `to` and `label`. The field holds a target ID or a list of IDs. Dotted paths reach nested fields. For object references, `value` picks the ID field and `label_from` picks the relationship label. `inverse` names the link on the target's page. |
+| `integrations` | The research template enables `[zotero]`. Use `[]` to disable it for a project. |
+
+Declared relationships provide record links, graph edges and missing-target
+checks in `shacl-py validate .`. IDs are scoped to a record type. A generic
+project reads its declared collection files. A research project also reads
+DataLad Concepts metadata and MetaLad records.
 
 ## View existing metadata
 

@@ -2,8 +2,10 @@
 
 import json
 import re
+from collections import defaultdict
 from dataclasses import dataclass
-from functools import cache
+from dataclasses import field as dataclass_field
+from functools import cache, cached_property
 from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 
@@ -11,6 +13,7 @@ from jsonschema.validators import validator_for
 
 from shacl_py.catalogue_files import catalogue_parts, merged_catalogue
 from shacl_py.files import local_path
+from shacl_py.project import RESEARCH_TYPES, research_rules
 
 SCHEMAS = Path(__file__).parent / "schemas"
 
@@ -35,6 +38,7 @@ class Catalogue:
     metadata: Path
     graph: dict
     document: dict
+    relationships: tuple = dataclass_field(default_factory=research_rules)
 
     @property
     def folder(self):
@@ -43,6 +47,40 @@ class Catalogue:
     @property
     def data(self):
         return self.graph["project"]
+
+    @cached_property
+    def links(self):
+        outgoing = defaultdict(list)
+        for pid, rule, identifier, label in native_links(
+            self.graph, self.relationships
+        ):
+            outgoing[pid].append((rule, identifier, label))
+        return outgoing
+
+
+def relationship_fields(graph, type_key, row):
+    """Expose the review table's outputs on the publication they describe."""
+    if type_key == "research.publications":
+        return row | {
+            "@review_outputs": [
+                output
+                for review in graph.get("reviews", [])
+                if review["publication"] == row["pid"]
+                for output in review.get("outputs", [])
+            ]
+        }
+    return row
+
+
+def native_links(graph, rules):
+    for rule in rules:
+        if rule.source not in RESEARCH_TYPES or rule.target not in RESEARCH_TYPES:
+            continue
+        for row in graph.get(rule.source.split(".")[1], []):
+            for identifier, label in rule.references(
+                relationship_fields(graph, rule.source, row)
+            ):
+                yield row["pid"], rule, identifier, label
 
 
 def validate_structure(graph):
@@ -54,7 +92,7 @@ def validate_structure(graph):
         raise ValueError("\n".join(problems))
 
 
-def validate_catalogue(graph, root):
+def validate_catalogue(graph, root, *, relationships=None):
     if isinstance(graph, dict) and "includes" in graph:
         graph = merged_catalogue(graph, catalogue_parts(graph, root / "metadata.yaml"))
     validate_structure(graph)
@@ -87,24 +125,16 @@ def validate_catalogue(graph, root):
                     raise ValueError("notebook_path must identify a file")
         except ValueError as error:
             raise ValueError(f"{pid}: {error}") from error
-    for paper in publications:
-        for field in ("figures", "paper_images"):
-            for image in paper.get(field, []):
-                for dataset in image.get("related_datasets", []):
-                    if dataset not in dataset_ids:
-                        raise ValueError(
-                            f"{paper['pid']}: {field} references unknown dataset {dataset}"
-                        )
-        for link in paper.get("dataset_links", []):
-            if link["dataset"] not in dataset_ids:
-                raise ValueError(f"{paper['pid']}: unknown dataset {link['dataset']}")
-    parents = {}
-    for dataset in datasets:
-        sources = dataset.get("source_datasets", [])
-        for source in sources:
-            if source not in dataset_ids:
-                raise ValueError(f"{dataset['pid']}: unknown source dataset {source}")
-        parents[dataset["pid"]] = sources
+    rules = research_rules() if relationships is None else relationships
+    ids = {"research.publications": paper_ids, "research.datasets": dataset_ids}
+    for owner, rule, identifier, _ in native_links(graph, rules):
+        if identifier not in ids[rule.target]:
+            raise ValueError(
+                f"{owner}: {rule.field} references unknown {RESEARCH_TYPES[rule.target]} {identifier}"
+            )
+    parents = {
+        dataset["pid"]: dataset.get("source_datasets", []) for dataset in datasets
+    }
     try:
         TopologicalSorter(parents).prepare()
     except CycleError as error:

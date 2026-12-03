@@ -14,6 +14,7 @@ from shacl_py.collection import (
 )
 from shacl_py.files import read_metadata, scoped_path
 from shacl_py.metadata_io import MetadataFile, save_metadata
+from shacl_py.project import load_project
 
 
 @dataclass
@@ -28,6 +29,17 @@ class TemplateFile:
 
 def original_text(path):
     return read_metadata(path) if os.path.lexists(path) else None
+
+
+def select_project_template(root, name):
+    if not root.is_dir():
+        raise ValueError(f"{root}: expected an existing project directory")
+    config = MetadataFile.read(scoped_path(root, CONFIG))
+    config.data["template"] = name
+    load_project(root, config=config.data)
+    config.path.parent.mkdir(parents=True, exist_ok=True)
+    save_metadata(config)
+    print(f"Project template: {name}")
 
 
 def setup_collection(root, template, data=None):

@@ -10,6 +10,7 @@
   {% if row %}
   <section class="heading"><h1 class="serif">{{ row[collection.label_field] }}</h1></section>
   <article>{{ fields(row) }}</article>
+  {% include 'record_links.html' %}
   {% elif params.get('q') %}<article>No matching records.</article>
   {% elif params.get('entry') %}<article>Record not found.</article>
   {% else %}<article>No records in this collection.</article>{% endif %}

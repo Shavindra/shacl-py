@@ -59,6 +59,7 @@
       {% for v, label in d.tabs %}<a class="{{ 'on' if v == d.variant }}" href="{{ url(scope, entry=v.entry, variant=v.key, view=params.get('view')) }}" target="_self" title="{{ v.key }}"{% if v==d.variant %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
     </nav>{% endif %}
   </section>
+  {% include 'record_links.html' %}
   {% if d.missing_variant %}<article>Record not found.</article>{% else %}
   <div class="record-meta">
     <div class="record-id"><dfn>Record</dfn><code>{{ d.variant.key if d.variant else d.entry }}</code></div>

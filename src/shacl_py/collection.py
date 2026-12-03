@@ -1,7 +1,6 @@
 """Project-selected record collections backed by local JSON Schemas."""
 
 import json
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -9,14 +8,18 @@ from jsonschema.exceptions import SchemaError
 from jsonschema.validators import validator_for
 from referencing import Registry
 from referencing.exceptions import Unresolvable
-from ruamel.yaml import YAML
-from ruamel.yaml.constructor import SafeConstructor
-from ruamel.yaml.error import YAMLError
 
 from shacl_py.catalogue import record_validator
 from shacl_py.files import read_metadata, scoped_path
+from shacl_py.project import (
+    CONFIG,
+    collection_key,
+    load_project,
+    mapping,
+    read_document,
+    text_field,
+)
 
-CONFIG = ".shacl-py/config.yaml"
 BUNDLED_TEMPLATES = Path(__file__).with_name("collection_templates")
 
 
@@ -30,27 +33,6 @@ def resolve_template(name_or_path):
     if not path.exists() and name_or_path in bundled_templates():
         return BUNDLED_TEMPLATES / name_or_path
     return path
-
-
-class CatalogueConstructor(SafeConstructor):
-    """Keep ISO dates as written for JSON Schema format validation."""
-
-
-CatalogueConstructor.add_constructor(
-    "tag:yaml.org,2002:timestamp", SafeConstructor.construct_scalar
-)
-
-
-def read_document(content):
-    reader = YAML(typ="safe", pure=True)
-    reader.Constructor = CatalogueConstructor
-    try:
-        value = reader.load(content)
-        # Reject YAML-only values and cyclic aliases before validation or display.
-        json.dumps(value, allow_nan=False)
-        return value
-    except (TypeError, ValueError, YAMLError) as error:
-        raise ValueError(str(error)) from error
 
 
 @dataclass
@@ -68,25 +50,6 @@ class Collection:
     @property
     def section(self):
         return f"collection/{self.key}"
-
-
-def mapping(value, name):
-    if not isinstance(value, dict):
-        raise TypeError(f"{name}: expected a mapping")
-    return value
-
-
-def text_field(settings, name, default=None):
-    value = settings.get(name, default)
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError(f"{name}: expected a non-empty string")
-    return value
-
-
-def collection_key(key):
-    if not isinstance(key, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", key):
-        raise ValueError(f"invalid collection ID {key!r} (use letters, digits, - or _)")
-    return key
 
 
 def read_template(path):
@@ -195,16 +158,12 @@ def parse_collection(
     return collection
 
 
-def load_collections(root, *, only=None):
+def load_collections(root, *, only=None, project=None):
     """Load each configured collection independently and claim its data file."""
     collections, errors, paths = [], [], set()
     try:
         config = scoped_path(root, CONFIG)
-        if not config.exists() and not config.is_symlink():
-            return collections, errors, paths
-        doc = read_document(read_metadata(config))
-        settings = mapping({} if doc is None else doc, CONFIG)
-        definitions = mapping(settings.get("collections", {}), "collections")
+        definitions = (project or load_project(root)).collections
     except (OSError, TypeError, ValueError) as error:
         return [], [f"{root / CONFIG}: {error}"], paths
     for key, definition in definitions.items():

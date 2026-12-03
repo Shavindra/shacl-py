@@ -1,0 +1,9 @@
+{% if related_entries %}
+<details class="record-links" open>
+  <summary>Relationships</summary>
+  <ul>{% for label, target in related_entries %}<li>{{ label }} · <a href="{{ url(target.route) }}" target="_self">{{ target.label }}</a></li>{% endfor %}</ul>
+</details>
+{% endif %}
+{% if graph_entry and 'graph' in views %}
+<a class="graph-link" href="{{ url({}, section='graph', collection=collection.key, entry=graph_entry) }}" target="_self">View in graph</a>
+{% endif %}
