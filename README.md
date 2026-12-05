@@ -98,7 +98,9 @@ A dataset PID or an unambiguous file reference opens the corresponding
 record. Files show their own methods in the drawer and full-page view.
 The [interactive wireframe](docs/wireframes/README.md) includes a worked example.
 
-Open **Terms** to find papers and datasets by subject, property or keyword.
+Open **Terms** and filter by name, identifier or kind. Select a term to see its
+papers, their linked datasets and any standalone datasets. The header search
+finds records by subject, property or keyword.
 Each term has its own link. Select a subject and a property together to
 find records that explicitly connect them. A broader property includes
 its narrower properties.
@@ -107,6 +109,8 @@ Define each term once in `catalogue.project.term_vocabulary`. Its `role`
 can be `subject` or `property`. Use `category` for a more specific display
 label such as Compartment or Sampling site. A record's `index_terms` can
 name a single term or link a property to a subject with an evidence note.
+Use `broader` to identify a parent and optionally set `broader_relation` to
+`Part of` or `Is a` to label the link.
 
 ~~~yaml
 catalogue:
@@ -155,7 +159,18 @@ backslashes and empty, `.` or `..` path components remain literal root labels
 for compatibility; they never access local folders. Local `file_groups` retain
 their recursive file selection.
 
-Choose **Graph** to explore the network of papers, datasets and shared labels.
+Open a local CSV or TSV from its file drawer with **Open page**. **Table**
+summarizes constant and empty columns. Select a row to inspect every field,
+or switch to **Raw** to read the delimited text. Large previews show up to
+250 complete rows from the first 256 KiB and label partial summaries.
+
+In research projects with a Compartments collection, **Graph** opens on a ring
+of compartments, including those without linked records. Its legend identifies
+declared metadata, keyword matches and matches in titles or descriptions.
+Choose **Roll up** to group narrower compartments under their parents.
+**Everything** includes other term kinds and a relationship filter.
+
+Other projects use **Graph** to explore the network of records and shared labels.
 Labels come from declared labels, keywords and Dublin Core subjects. Click a
 label to see which records share it, or click a paper or dataset to open it.
 Drag the background to pan, drag a node to move it and scroll to zoom at the
