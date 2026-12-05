@@ -5,6 +5,10 @@ export default function ({ parentElement, setStateValue, setTriggerValue }) {
     parentElement.routeListeners = listeners;
     const options = { signal: listeners.signal };
     document.addEventListener("click", event => {
+        const row = event.target.closest?.(".study tr[data-table-row]");
+        if (row && !event.target.closest("a") && !window.getSelection()?.toString()) {
+            window.location.hash = row.dataset.tableRow;
+        }
         const button = event.target.closest?.(".study button[data-open-attachment]");
         if (button) setTriggerValue("open_attachment", button.dataset.openAttachment);
     }, options);

@@ -95,7 +95,8 @@
 {% elif fp and fp.page %}<main class="filepage">
 <div class="crumbs"><a href="{{ fp.back }}" target="_self">← Back</a><span class="bar">|</span>{% for label,href in fp.crumbs %}<a href="{{ href }}" target="_self">{{ label }}</a><span>›</span>{% endfor %}<code>{{ fp.name }}</code></div>
 <h1 class="mono">{{ fp.name }}</h1>
-<div class="filegrid"><div class="stack">{{ preview(fp, true) }}</div>
+{% if fp.table %}{% include 'table_preview.html' %}{% endif %}
+<div class="filegrid">{% if not fp.table %}<div class="stack">{{ preview(fp, true) }}</div>{% endif %}
 <div class="stack wide"><div><div class="cap">File</div>{{ filerows(fp) }}</div>
 {{ content(fp) }}
 <div class="owner"><div class="cap">{{ fp.owner_kind }}</div><b>{{ fp.owner }}</b><p>{{ fp.owner_description }}</p></div>

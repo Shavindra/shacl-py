@@ -57,6 +57,7 @@ from shacl_py.project import load_project, project_root
 from shacl_py.records import load_records
 from shacl_py.sources import doi_identifier, source_url
 from shacl_py.study import person_names
+from shacl_py.table_preview import cell_url, table_preview
 from shacl_py.term_browser import BrowserIndex
 from shacl_py.terms import TermIndex, grouped_terms, topic_terms
 
@@ -432,6 +433,7 @@ def browse(
         "links_for": project.index.links_for,
         "grouped_terms": grouped_terms,
         "topic_terms": topic_terms,
+        "cell_url": cell_url,
     }
     if section is None:
         st.html(template.render(context))
@@ -1561,6 +1563,7 @@ def file_panel(owner, row, route, stored, base, paper, page=None):
             sort_keys=False,
             default_flow_style=False,
         ),
+        "table": table_preview(path, base) if local and page == "file" else None,
         **content_groups(metadata_groups(entries), owner),
         **(file_preview(path, base) if local else {"image": None, "text": None}),
     }

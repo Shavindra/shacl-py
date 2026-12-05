@@ -1,0 +1,28 @@
+{% set table = fp.table %}
+{% set raw = params.get('csv_view')=='raw' %}
+{% set all_columns = params.get('csv_all')=='1' %}
+{% set numeric_row = params.get('csv_row','')|int(-1) %}
+{% set omitted = table.columns|selectattr('empty')|list + table.columns|selectattr('constant')|list %}
+{% set visible = table.columns if all_columns else table.columns|rejectattr('empty')|rejectattr('constant')|list %}
+{% macro cell(c,v) -%}
+{% set link=cell_url(c.label,v) %}{% if link %}<a href="{{ link }}" target="_blank" rel="noopener noreferrer">{{ v }}</a>{% else %}{{ v or '—' }}{% endif %}
+{%- endmacro %}
+<section class="csv-preview" aria-label="File preview">
+<div class="csv-toolbar"><nav aria-label="File preview format">
+{% for name,key in [('Table',none),('Raw','raw')] %}<a class="{{ 'on' if raw==(key=='raw') }}" href="{{ url(params,csv_view=key) }}" target="_self">{{ name }}</a>{% endfor %}</nav>
+{% if not table.message %}<small>{{ table.rows|length }} {{ 'previewed rows' if table.partial else 'rows' }} · {{ table.columns|length }} columns</small>{% endif %}
+{% if omitted and not raw %}<a href="{{ url(params,csv_all=none if all_columns else '1') }}" target="_self">{{ ('Hide ' ~ omitted|length ~ ' constant or empty columns') if all_columns else ('Show all ' ~ table.columns|length ~ ' columns') }}</a>{% endif %}</div>
+{% if raw %}<pre class="csv-raw">{{ table.raw }}</pre>{% if table.clipped %}<small>Showing the first 256 KiB.</small>{% endif %}
+{% elif table.message %}<p>{{ table.message }}</p>
+{% else %}
+{% if omitted and not all_columns %}<div class="csv-summary">{% set constants=table.columns|selectattr('constant')|list %}{% if constants %}<div>Same in every {{ 'previewed ' if table.partial }}row</div><div>{% for c in constants %}<span><code>{{ c.label }}</code> {{ c.value }}</span>{% endfor %}</div>{% endif %}
+{% set empty=table.columns|selectattr('empty')|list %}{% if empty %}<div>Empty in every {{ 'previewed ' if table.partial }}row: {{ empty|map(attribute='label')|join(', ') }}</div>{% endif %}</div>{% endif %}
+{% if table.columns %}<div class="csv-scroll"><table><thead><tr>{% for c in visible %}<th scope="col" class="{{ 'number' if c.numeric }}">{{ c.label }}</th>{% else %}<th scope="col">Row</th>{% endfor %}</tr></thead>
+<tbody>{% for row in table.rows %}{% set n=loop.index %}{% set row_url=url(params,csv_row=none if numeric_row==n else n) %}
+<tr class="{{ 'selected' if numeric_row==n }}" data-table-row="{{ row_url }}">
+{% for c in visible %}<td class="{{ 'number' if c.numeric }}" title="{{ row[c.index] }}">{% if loop.first %}<a href="{{ row_url }}" target="_self" aria-label="Inspect row {{ n }}">{{ row[c.index] or '—' }}</a>{% else %}{{ cell(c,row[c.index]) }}{% endif %}</td>
+{% else %}<td><a href="{{ row_url }}" target="_self" aria-label="Inspect row {{ n }}">{{ n }}</a></td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% endif %}
+<small>{% if table.partial %}Showing the first {{ table.rows|length }} complete rows in the preview.{% else %}Showing {{ table.rows|length }} of {{ table.rows|length }} rows.{% endif %}{% if table.rows %} Select a row to see every field.{% endif %}</small>
+{% if 0 < numeric_row <= table.rows|length %}<section class="csv-row-detail"><div><b>Row {{ numeric_row }}</b><a href="{{ url(params,csv_row=none) }}" target="_self" aria-label="Close row details">×</a></div>
+<dl>{% for c in table.columns %}<div><dt>{{ c.label }}</dt><dd>{{ cell(c,table.rows[numeric_row-1][c.index]) }}</dd></div>{% endfor %}</dl></section>{% endif %}
+{% endif %}</section>
