@@ -686,7 +686,7 @@ catalogue:
         page.goto(root + "#section=terms")
         panel = page.locator(".term-browser")
         panel.get_by_role("link", name="Compartment 2", exact=True).click()
-        panel.locator(".term-row").filter(has_text="Nucleus").first.click()
+        panel.locator(".term-row").get_by_text("Nucleus", exact=True).click()
         expect(panel.locator("main h2")).to_have_text("Nucleus")
         expect(panel.locator(".term-meta")).to_contain_text("1 paper and 2 datasets")
         expect(panel.locator(".term-uses")).to_contain_text("via Envelope")

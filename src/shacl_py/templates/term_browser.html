@@ -2,19 +2,19 @@
 <div class="layout term-browser"><aside><div class="tools">
 <div class="cap">Terms <small>{{ browser.rows|length }}</small></div>
 <form method="get" data-live-filter><input type="hidden" name="section" value="terms"><input type="hidden" name="kind" value="{{ browser.kind }}"><input type="search" name="filter" value="{{ params.get('filter','') }}" aria-label="Filter by term or identifier" placeholder="Filter by term or identifier"></form>
-<div class="chips">{% for k in browser.kinds %}<a class="chip {{ 'active' if k==browser.kind }}" href="{{ url(base,kind=k) }}">{{ k }} <small>{{ browser.total if k=='All' else browser.counts[k] }}</small></a>{% endfor %}</div></div>
+<div class="chips">{% for k in browser.kinds %}<a class="chip {{ 'active' if k==browser.kind }}" target="_self" href="{{ url(base,kind=k) }}">{{ k }} <small>{{ browser.total if k=='All' else browser.counts[k] }}</small></a>{% endfor %}</div></div>
 <div class="collection-list">{% for e,depth in browser.rows %}{% set usage=browser.usage[e] %}
-<a class="term-row {{ 'selected' if e==browser.selected }}" style="padding-left:{{ 16+depth*16 }}px" href="{{ url(base,selected=e.id,selected_kind=e.kind) }}"><b>{{ e.label }}</b><span>{{ e.kind }}{% if e.parent %} · {{ e.relation|lower }} {{ e.parent.label }}{% endif %}<small>{{ usage.papers|length }} paper{{ 's' if usage.papers|length!=1 }}{% if usage.datasets %} · {{ usage.datasets }} dataset{{ 's' if usage.datasets!=1 }}{% endif %}</small></span></a>
+<a class="term-row {{ 'selected' if e==browser.selected }}" style="padding-left:{{ 16+depth*16 }}px" target="_self" href="{{ url(base,selected=e.id,selected_kind=e.kind) }}"><b>{{ e.label }}</b><span>{{ e.kind }}{% if e.parent %} · {{ e.relation|lower }} {{ e.parent.label }}{% endif %}<small>{{ usage.papers|length }} paper{{ 's' if usage.papers|length!=1 }}{% if usage.datasets %} · {{ usage.datasets }} dataset{{ 's' if usage.datasets!=1 }}{% endif %}</small></span></a>
 {% endfor %}</div></aside>
 <main>{% set e=browser.selected %}{% if e %}{% set usage=browser.usage[e] %}
 <div class="term-intro"><span class="term-kind">{{ e.kind }}</span><h2>{{ e.label }}</h2>
 <div class="term-meta">{% if e.id|lower!=e.label|lower %}<code>{{ e.id }}</code>{% endif %}<span>Used in {{ usage.papers|length }} paper{{ 's' if usage.papers|length!=1 }} and {{ usage.datasets }} dataset{{ 's' if usage.datasets!=1 }}{% if usage.inherited %}, including narrower terms{% endif %}</span>
-{% if e.collection %}<a href="{{ url(e.collection) }}">Open in Compartments</a>{% endif %}</div>
-{% if e.parent %}<div>{{ e.relation }} <a href="{{ url(e.parent.route) }}">{{ e.parent.label }}</a></div>{% endif %}
-{% if browser.children[e] %}<div>Includes {% for child in browser.children[e]|sort(attribute='label') %}<a href="{{ url(child.route) }}">{{ child.label }}</a> {% endfor %}</div>{% endif %}</div>
+{% if e.collection %}<a target="_self" href="{{ url(e.collection) }}">Open in Compartments</a>{% endif %}</div>
+{% if e.parent %}<div>{{ e.relation }} <a target="_self" href="{{ url(e.parent.route) }}">{{ e.parent.label }}</a></div>{% endif %}
+{% if browser.children[e] %}<div>Includes {% for child in browser.children[e]|sort(attribute='label') %}<a target="_self" href="{{ url(child.route) }}">{{ child.label }}</a> {% endfor %}</div>{% endif %}</div>
 <div class="term-uses">
-{% macro dsrow(item,via) %}<a class="term-dataset" href="{{ url(item.route,section='datasets') }}">{{ item.label }}<small>{% if via %}via {{ via }} · {% endif %}{{ item.fields.get('format','') }}</small></a>{% endmacro %}
-{% for paper,via,datasets in usage.papers %}<section><a class="term-paper" href="{{ url(paper.route,section='papers') }}"><b>{{ cite(paper) }}</b><small>{{ 'Datasets only' if via is none else ('via ' ~ via if via else 'Paper record') }}</small><span>{{ paper.label }}</span></a>
+{% macro dsrow(item,via) %}<a class="term-dataset" target="_self" href="{{ url(item.route,section='datasets') }}">{{ item.label }}<small>{% if via %}via {{ via }} · {% endif %}{{ item.fields.get('format','') }}</small></a>{% endmacro %}
+{% for paper,via,datasets in usage.papers %}<section><a class="term-paper" target="_self" href="{{ url(paper.route,section='papers') }}"><b>{{ cite(paper) }}</b><small>{{ 'Datasets only' if via is none else ('via ' ~ via if via else 'Paper record') }}</small><span>{{ paper.label }}</span></a>
 {% for item,via in datasets %}{{ dsrow(item,via) }}{% endfor %}</section>{% endfor %}
 {% if usage.standalone %}<section><b>Standalone datasets</b>{% for item,via in usage.standalone %}{{ dsrow(item,via) }}{% endfor %}</section>{% endif %}</div>
 {% else %}<p>No matching terms.</p>{% endif %}</main></div>
