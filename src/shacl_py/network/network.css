@@ -25,3 +25,18 @@
 .controls button { min-width: 38px; min-height: 34px; padding: 4px 10px; border: 0; background: white; color: #222; font: inherit; cursor: pointer; }
 .controls button + button { border-left: 1px solid #ccc; }
 .controls button:hover, .controls button:focus-visible { background: #eee; }
+
+.network.research{background:#fafafa radial-gradient(#dcdcdc 1px,transparent 1px) 0 0/18px 18px;font:12px 'IBM Plex Sans',sans-serif}
+.research .edge{stroke:#111;stroke-width:1;vector-effect:non-scaling-stroke}
+.research .edge.metadata{stroke:#6b6b6b;stroke-dasharray:4 3}
+.research .edge.keyword-match{stroke:#8c8c8c}
+.research .edge.text-match{stroke:#aaa;stroke-dasharray:1 3}
+.research .edge.hierarchy{stroke-width:2.5}
+.research .node .mark{fill:#fff;stroke:#111;stroke-width:1.5}
+.research .paper .mark{fill:#111}
+.research .compartment .mark{stroke-width:2.2}
+.research .empty-compartment .mark{stroke:#888;stroke-dasharray:3 2}
+.research .node text{font-size:9px}
+.research :is(.compartment,.empty-compartment) text{font-size:11px;font-weight:600}
+.research .controls{right:14px;bottom:14px;border-color:#dcdcdc}
+.research .controls button{min-width:36px;min-height:32px}

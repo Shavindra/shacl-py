@@ -37,6 +37,7 @@ from shacl_py.browser import (
 from shacl_py.catalogue import Catalogue
 from shacl_py.collection import Collection
 from shacl_py.collection_view import detail_view, image_data
+from shacl_py.compartment_graph import STYLES, graph_stats, research_graph
 from shacl_py.files import IMAGE_TYPES, inline_image, scoped_path
 from shacl_py.graph import record_graph
 from shacl_py.methods import (
@@ -543,14 +544,37 @@ def browse(
             if params.get("collection") and params.get("entry")
             else None,
         )
+        v4 = (
+            project.adapter == "research"
+            and any(c.key == "compartments" for c in collections)
+            and not (selected_item or params.get("collection") or params.get("label"))
+        )
+        mode = "everything" if params.get("focus") == "everything" else "compartments"
+        roll = params.get("sub") == "roll"
+        if v4:
+            browser_index = BrowserIndex(
+                [*papers, *datasets], key_for, term_index, collections, namespaces
+            )
+            graph = research_graph(browser_index, graph, mode, roll, q)
         relation = params.get("relation", "")
         predicates = {predicate for _, predicate, _ in graph.edges}
+        if v4 and mode == "compartments":
+            relation = ""
         if relation:
             predicates.add(relation)
             graph = graph.with_relationship(relation)
         st.html(
             template.render(
-                context, graph=graph, predicates=sorted(predicates), relation=relation
+                context,
+                graph=graph,
+                predicates=sorted(predicates),
+                relation=relation,
+                v4=v4,
+                mode=mode,
+                roll=roll,
+                graph_stats=graph_stats(graph)
+                if v4 and mode == "compartments"
+                else None,
             )
         )
         if graph.nodes:
@@ -560,7 +584,12 @@ def browse(
                 css="network.css",
                 js="network.js",
             )
-            network(data=graph.network_data(), key="record_network")
+            data = graph.network_data()
+            if v4:
+                data["mode"] = mode
+                for edge in data["edges"]:
+                    edge["style"] = STYLES.get(edge["predicate"], "metadata")
+            network(data=data, key="record_network")
         return
     scope = sections.get(section, [])
     global_ds = section == "datasets"

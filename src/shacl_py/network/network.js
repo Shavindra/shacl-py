@@ -43,6 +43,9 @@ function edgePath({source, target, bend}) {
 }
 
 export default function ({parentElement, data}) {
+    const research = Boolean(data.mode);
+    const container = parentElement.querySelector(".network");
+    container.classList.toggle("research", research);
     const svg = d3.select(parentElement.querySelector(".canvas"));
     svg.selectAll("*").remove();
     const defs = svg.append("defs");
@@ -60,6 +63,13 @@ export default function ({parentElement, data}) {
             edge.bend = (i - (group.length - 1) / 2) * (edge.source <= edge.target ? 35 : -35);
         });
     }
+    const ring = data.mode === "compartments" ? nodes.filter(n => n.kind === "Compartment") : [];
+    const radius = Math.max(160, ring.length * 15);
+    ring.forEach((n, i) => {
+        n.angle = 2 * Math.PI * i / ring.length - Math.PI / 2;
+        n.fx = radius * Math.cos(n.angle);
+        n.fy = radius * Math.sin(n.angle);
+    });
     const simulation = d3.forceSimulation(nodes)
         .force("link", d3.forceLink(edges).id(node => node.id).distance(145))
         .force("charge", d3.forceManyBody().strength(-360))
@@ -69,10 +79,11 @@ export default function ({parentElement, data}) {
         .stop();
     simulation.tick(160);
 
+    const path = research ? ({source, target}) => `M${source.x},${source.y}L${target.x},${target.y}` : edgePath;
     const links = layer.append("g").selectAll("path").data(edges).join("path")
-        .attr("class", edge => edge.predicate === "Labelled" ? "edge tag" : "edge")
-        .attr("marker-end", edge => edge.predicate === "Labelled" ? null : "url(#network-arrow)")
-        .attr("d", edgePath);
+        .attr("class", edge => research ? `edge ${edge.style}` : edge.predicate === "Labelled" ? "edge tag" : "edge")
+        .attr("marker-end", edge => research || edge.predicate === "Labelled" ? null : "url(#network-arrow)")
+        .attr("d", path);
     links.append("title").text(edge => edge.predicate);
     const points = layer.append("g").selectAll("a").data(nodes).join("a")
         .attr("class", node => `node ${node.marker}${node.focused ? " focused" : ""}`)
@@ -81,10 +92,39 @@ export default function ({parentElement, data}) {
         .attr("transform", node => `translate(${node.x},${node.y})`);
     points.append("title").text(node => node.label);
     points.append("circle").attr("class", "halo").attr("r", 15);
-    points.append("path").attr("class", "mark").attr("d", node => marks[node.marker]);
-    points.append("text").attr("y", 27).selectAll("tspan").data(node => node.lines).join("tspan")
-        .attr("x", 0).attr("dy", (_, i) => i ? "1.1em" : 0).text(line => line);
-
+    const symbols = {paper: d3.symbol().type(d3.symbolCircle).size(79)(),
+        dataset: "M-4.5,-4.5h9v9h-9Z", term: "M0,-5l5,5 -5,5 -5,-5Z",
+        compartment: d3.symbol().type(d3.symbolCircle).size(254)()};
+    symbols["empty-compartment"] = symbols.compartment;
+    points.append("path").attr("class", "mark").attr("d", n => research ? symbols[n.marker] || marks[n.marker] : marks[n.marker]);
+    if (research) {
+        points.append("text").attr("y", n => n.angle === undefined ? 15 : 4 + Math.sin(n.angle)*13)
+            .attr("x", n => n.angle === undefined ? 0 : Math.cos(n.angle)*15)
+            .style("text-anchor", n => n.angle === undefined || Math.abs(Math.cos(n.angle)) < .2 ? "middle" : Math.cos(n.angle) > 0 ? "start" : "end")
+            .text(n => n.kind === "Compartment" || n.label.length <= 30 ? n.label : n.label.slice(0,29) + "…");
+    } else {
+        points.append("text").attr("y", 27).selectAll("tspan").data(node => node.lines).join("tspan")
+            .attr("x", 0).attr("dy", (_, i) => i ? "1.1em" : 0).text(line => line);
+    }
+    let highlighted = null;
+    let scale = 1;
+    function paint() {
+        if (!research) return;
+        const neighbours = new Set([highlighted]);
+        links.attr("opacity", e => {
+            const adjacent = e.source === highlighted || e.target === highlighted;
+            if (adjacent) { neighbours.add(e.source); neighbours.add(e.target); }
+            return highlighted && !adjacent ? .06 : adjacent ? .95 : .55;
+        });
+        points.attr("opacity", n => !highlighted || neighbours.has(n) ? 1 : .12)
+            .attr("transform", n => `translate(${n.x},${n.y}) scale(${1 / scale})`);
+        points.select("text").attr("display", n => n.kind === "Compartment" || neighbours.has(n) ||
+            scale >= ({paper:.35, dataset:.6, term:.9}[n.marker] ?? .6) ? null : "none");
+    }
+    if (research) {
+        points.on("pointerenter focus", (_,n) => {highlighted = n; paint();})
+            .on("pointerleave blur", () => {highlighted = null; paint();});
+    }
     const canvas = svg.node();
     let fitted = true;
     let bounds;
@@ -94,6 +134,8 @@ export default function ({parentElement, data}) {
         .on("zoom", event => {
             if (event.sourceEvent) fitted = false;
             layer.attr("transform", event.transform);
+            scale = event.transform.k;
+            paint();
         })
         .on("end", () => svg.classed("panning", false));
     svg.call(zoom).on("dblclick.zoom", null);
@@ -106,16 +148,21 @@ export default function ({parentElement, data}) {
             node.x = event.x;
             node.y = event.y;
             d3.select(this).attr("transform", `translate(${node.x},${node.y})`);
-            links.filter(link => link.source === node || link.target === node).attr("d", edgePath);
+            paint();
+            links.filter(link => link.source === node || link.target === node).attr("d", path);
         })
         .on("end", () => svg.classed("dragging", false)));
 
     function fit() {
         const w = canvas.clientWidth, h = canvas.clientHeight;
         if (!w || !h) return;
-        bounds ??= layer.node().getBBox();
+        bounds ??= research ? {
+            x:d3.min(nodes,n => n.x), y:d3.min(nodes,n => n.y),
+            width:d3.max(nodes,n => n.x)-d3.min(nodes,n => n.x),
+            height:d3.max(nodes,n => n.y)-d3.min(nodes,n => n.y),
+        } : layer.node().getBBox();
         const {x, y, width, height} = bounds;
-        const k = Math.max(0.001, Math.min(1.35, (w - 48) / (width || 1), (h - 64) / (height || 1)));
+        const k = Math.max(0.001, Math.min(1.35, (w - (ring.length ? Math.min(w * .45,340) : 48)) / (width || 1), (h - 64) / (height || 1)));
         svg.call(zoom.transform, d3.zoomIdentity.translate(w / 2, h / 2)
             .scale(k).translate(-x - width / 2, -y - height / 2));
         fitted = true;
@@ -128,10 +175,20 @@ export default function ({parentElement, data}) {
         svg.call(zoom.scaleBy, action === "in" ? 1.4 : 1 / 1.4);
     });
     const resize = new ResizeObserver(() => { if (fitted) fit(); });
+    function adjustHeight() {
+        if (research) container.style.height = Math.max(240, window.innerHeight - container.getBoundingClientRect().top) + "px";
+    }
+    const header = document.querySelector(".study .graph-heading");
+    const headerResize = new ResizeObserver(adjustHeight);
+    if (research && header) headerResize.observe(header);
+    window.addEventListener("resize", adjustHeight);
+    adjustHeight();
     resize.observe(canvas);
     fit();
     return () => {
         resize.disconnect();
+        headerResize.disconnect();
+        window.removeEventListener("resize", adjustHeight);
         svg.on(".zoom", null);
         controls.selectAll("button").on("click", null);
     };

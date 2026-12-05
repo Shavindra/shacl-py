@@ -698,3 +698,56 @@ catalogue:
         expect(panel.locator("main h2")).to_have_text("Nucleus")
         panel.get_by_role("searchbox").fill("urn:envelope")
         expect(panel.locator(".term-row")).to_have_count(1)
+
+
+def test_v4_graph_controls_and_evidence(page, tmp_path):
+    settings = tmp_path / ".shacl-py"
+    settings.mkdir()
+    (settings / "config.yaml").write_text("""
+collections:
+  compartments:
+    data: parts.yaml
+    schema: parts.schema.json
+    records: parts
+    presentation:
+      terms: {field: codes, label: ID}
+""")
+    (tmp_path / "parts.schema.json").write_text('{"type":"object"}')
+    (tmp_path / "parts.yaml").write_text("""
+parts:
+  - {id: one, name: Parent, codes: ['urn:parent']}
+  - {id: two, name: Child, codes: ['urn:child']}
+  - {id: three, name: Empty}
+""")
+    (tmp_path / "metadata.yaml").write_text("""
+catalogue:
+  project:
+    pid: urn:example
+    term_vocabulary:
+      - {id: 'urn:parent', label: Parent, role: subject, category: Compartment}
+      - {id: 'urn:child', label: Child, broader: 'urn:parent', broader_relation: Is a}
+  publications:
+    - {pid: 'urn:paper', title: Study, keywords: [Child], dataset_links: [{dataset: 'urn:data', role: describes}]}
+  datasets:
+    - {pid: 'urn:data', title: Table, index_terms: [{subject: 'urn:child'}]}
+    - {pid: 'urn:text', title: Child images}
+""")
+    with serve_project(tmp_path) as root:
+        page.goto(root + "#section=graph")
+        heading = page.locator(".v4-graph")
+        expect(heading).to_contain_text("3 compartments")
+        expect(heading).to_contain_text("1 from metadata")
+        expect(heading).to_contain_text("1 from keywords")
+        expect(heading).to_contain_text("1 text matches")
+        svg = page.locator("svg.canvas")
+        expect(svg.locator(".empty-compartment")).to_have_count(2)
+        heading.get_by_text("List relationships", exact=True).click()
+        expect(heading.get_by_role("table")).to_contain_text("Is a")
+        heading.get_by_role("link", name="Roll up").click()
+        expect(heading).to_contain_text("2 compartments")
+        expect(svg.locator(".edge.hierarchy")).to_have_count(0)
+        heading.get_by_role("link", name="Everything").click()
+        heading.get_by_role("combobox").select_option("Keyword match")
+        expect(svg.locator(".edge")).to_have_count(1)
+        svg.get_by_role("link", name="Compartment · Parent").press("Enter")
+        expect(page.locator(".collection-detail")).to_contain_text("Parent")

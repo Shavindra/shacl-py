@@ -1,14 +1,18 @@
-<main class="graph-heading">
+<main class="graph-heading {{ 'v4-graph' if v4 }}">
   <div class="graph-toolbar">
     <div>
-      <h1 class="serif">{{ graph.focus.label if graph.focus else 'Network graph' }}</h1>
-      <p>{{ graph.nodes|length }} node{{ 's' if graph.nodes|length != 1 }} · {{ graph.edges|length }} relationship{{ 's' if graph.edges|length != 1 }}</p>
+      <h1 class="serif">{{ graph.focus.label if graph.focus else ('Graph' if v4 else 'Network graph') }}</h1>
+      <p>{% if graph_stats %}{{ graph_stats }}{% else %}{{ graph.nodes|length }} node{{ 's' if graph.nodes|length != 1 }} · {{ graph.edges|length }} relationship{{ 's' if graph.edges|length != 1 }}{% endif %}</p>
     </div>
     <div class="graph-actions">
       {% if params.get('record') or params.get('collection') or params.get('label') or params.get('q') or relation %}<a href="{{ url({}, section='graph') }}" target="_self">Show full graph</a>{% endif %}
-      {% if predicates %}
+      {% if v4 %}
+      {% for label,param,choices,selected in [('Focus','focus',[('Compartments','compartments'),('Everything','everything')],mode),('Sub-compartments','sub',[('Show','show'),('Roll up','roll')],'roll' if roll else 'show')] %}
+      <div class="graph-options" role="group" aria-label="{{ label }}">{{ label }}
+      {% for title,value in choices %}<a class="chip {{ 'active' if value==selected }}" target="_self" href="{{ url(dict(params, **{param:value}),relation=none,section='graph') }}">{{ title }}</a>{% endfor %}</div>{% endfor %}{% endif %}
+      {% if predicates and (not v4 or mode=='everything') %}
       <form class="graph-filter" method="get" target="_self">
-        {% for key in ('section','record','collection','entry','label','q') if key in params %}<input type="hidden" name="{{ key }}" value="{{ params[key] }}">{% endfor %}
+        {% for key in ('section','record','collection','entry','label','q','focus','sub') if key in params %}<input type="hidden" name="{{ key }}" value="{{ params[key] }}">{% endfor %}
         <label>Relationship <select name="relation">
           <option value="">All</option>
           {% for predicate in predicates %}<option value="{{ predicate }}"{% if predicate==relation %} selected{% endif %}>{{ predicate }}</option>{% endfor %}
@@ -19,19 +23,19 @@
   </div>
   {% if graph.nodes %}
   <ul class="graph-legend" aria-label="Node types">
-    {% for kind, marker in graph.legend %}<li class="{{ marker }}">{{ kind }}</li>{% endfor %}
+    {% for kind, marker in graph.legend %}<li class="{{ marker }}">{{ kind }}</li>{% endfor %}{% endif %}
   </ul>
   <p>Drag the background to pan, drag a node to move it and scroll to zoom. Select a node to open it.</p>
   {% elif relation %}<p>No matching relationships.</p>{% else %}<p>No matching records.</p>{% endif %}
   {% if graph.edges %}
   <details>
     <summary>List relationships</summary>
-    <table aria-label="Record relationships">
+    <div class="edge-list"><table aria-label="Record relationships">
       <thead><tr><th scope="col">From</th><th scope="col">Relationship</th><th scope="col">To</th></tr></thead>
       <tbody>{% for source,predicate,target in graph.edges %}
         <tr><td><a href="{{ url(source.route) }}" target="_self">{{ source.label }}</a></td><td>{{ predicate }}</td><td><a href="{{ url(target.route) }}" target="_self">{{ target.label }}</a></td></tr>
       {% endfor %}</tbody>
-    </table>
+    </table></div>
   </details>
   {% endif %}
 </main>
