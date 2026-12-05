@@ -23,7 +23,9 @@
   </div>
   {% if graph.nodes %}
   <ul class="graph-legend" aria-label="Node types">
-    {% for kind, marker in graph.legend %}<li class="{{ marker }}">{{ kind }}</li>{% endfor %}{% endif %}
+    {% if v4 %}
+    {% for marker,label in [('compartment','Compartment'),('empty-compartment','No linked data yet'),('paper','Paper'),('dataset','Dataset'),('term','Term'),('has-dataset','has dataset'),('metadata','compartment, from metadata' if mode=='compartments' else 'uses term'),('hierarchy','part of / is a'),('keyword-match','compartment, keyword'),('text-match','compartment, title/abstract/description')] if marker!='term' or mode=='everything' %}<li class="{{ marker }}">{{ label }}</li>{% endfor %}
+    {% else %}{% for kind, marker in graph.legend %}<li class="{{ marker }}">{{ kind }}</li>{% endfor %}{% endif %}
   </ul>
   <p>Drag the background to pan, drag a node to move it and scroll to zoom. Select a node to open it.</p>
   {% elif relation %}<p>No matching relationships.</p>{% else %}<p>No matching records.</p>{% endif %}

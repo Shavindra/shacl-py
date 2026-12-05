@@ -710,6 +710,7 @@ collections:
     schema: parts.schema.json
     records: parts
     presentation:
+      overview: [description]
       terms: {field: codes, label: ID}
 """)
     (tmp_path / "parts.schema.json").write_text('{"type":"object"}')

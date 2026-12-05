@@ -71,13 +71,20 @@ export default function ({parentElement, data}) {
         n.fy = radius * Math.sin(n.angle);
     });
     const simulation = d3.forceSimulation(nodes)
-        .force("link", d3.forceLink(edges).id(node => node.id).distance(145))
+        .force("link", d3.forceLink(edges).id(node => node.id).distance(e => ring.length ? (e.predicate === "Has dataset" ? 40 : 70) : 145))
         .force("charge", d3.forceManyBody().strength(-360))
         .force("x", d3.forceX(0).strength(0.055))
         .force("y", d3.forceY(0).strength(0.055))
-        .force("collide", d3.forceCollide(node => 15 + Math.max(...node.lines.map(line => line.length)) * 2.8))
+        .force("collide", d3.forceCollide(node => ring.length ? 18 : 15 + Math.max(...node.lines.map(line => line.length)) * 2.8))
         .stop();
     simulation.tick(160);
+    // Keep the documents inside the compartment perimeter at the initial fit.
+    if (ring.length) {
+        const free = nodes.filter(n => n.angle === undefined);
+        const extent = d3.max(free, n => Math.hypot(n.x, n.y)) || 1;
+        const shrink = Math.min(1, radius * .85 / extent);
+        free.forEach(n => { n.x *= shrink; n.y *= shrink; });
+    }
 
     const path = research ? ({source, target}) => `M${source.x},${source.y}L${target.x},${target.y}` : edgePath;
     const links = layer.append("g").selectAll("path").data(edges).join("path")
