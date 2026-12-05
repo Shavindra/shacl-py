@@ -23,6 +23,7 @@
 {%- endmacro %}
 
 {% macro terms_page() -%}
+{% if browser %}{% include 'term_browser.html' %}{% else %}
 <div class="layout terms-view">
 <aside><div class="tools"><div class="cap">Filter terms</div>
 <form method="get" class="method-filters term-filters" aria-label="Filter terms">
@@ -36,7 +37,7 @@
     {% if groups|length > 1 %}</optgroup>{% endif %}{% endfor %}
   </select></label>
   {% endfor %}
-  {% if term_route.subject or term_route.term or term_route.keyword or params.get('q') %}<a href="{{ url({}, section='terms') }}" target="_self">Clear filters</a>{% endif %}
+  {% if term_route.subject or term_route.term or term_route.keyword or params.get('q') %}<a href="{{ url({}, section='terms', advanced='1') }}" target="_self">Clear filters</a>{% endif %}
 </form></div></aside>
 <main><section class="heading"><h1>Terms</h1></section><article class="term-results">
 {% for name, rows in term_results.items() %}<section aria-label="Matching {{ name|lower }}">
@@ -46,4 +47,5 @@
 {{ term_groups(topics) }}
 </div>{% else %}<p class="hint">No matching {{ name|lower }}.</p>{% endfor %}</section>{% endfor %}
 </article></main></div>
+{% endif %}
 {%- endmacro %}

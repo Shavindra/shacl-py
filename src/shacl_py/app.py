@@ -56,6 +56,7 @@ from shacl_py.project import load_project, project_root
 from shacl_py.records import load_records
 from shacl_py.sources import doi_identifier, source_url
 from shacl_py.study import person_names
+from shacl_py.term_browser import BrowserIndex
 from shacl_py.terms import TermIndex, grouped_terms, topic_terms
 
 assets = Path(__file__).with_name("templates")
@@ -435,6 +436,10 @@ def browse(
         st.html(template.render(context))
         return
     if section == "terms":
+        browser_index = BrowserIndex(
+            [*papers, *datasets], key_for, term_index, collections, namespaces
+        )
+    if section == "terms":
         subject, term, keyword = (
             params.get(k, "") for k in ("subject", "term", "keyword")
         )
@@ -451,6 +456,10 @@ def browse(
             template.render(
                 context,
                 term_route=term_route,
+                browser=browser_index.page(params)
+                if not (q or subject or term or keyword or params.get("advanced"))
+                else None,
+                cite=short_citation,
                 term_results=term_index.results(
                     q, subject, term, is_starred, keyword=keyword
                 ),

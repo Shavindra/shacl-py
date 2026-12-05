@@ -87,6 +87,7 @@ classes:
       category: {range: string, pattern: '\S', description: Display category such as Compartment or Sampling site. Defaults to the broader category or the term's role.}
       aliases: {range: string, multivalued: true}
       broader: {range: IndexTerm, description: A broader term in the same vocabulary.}
+      broader_relation: {range: string, pattern: "^(Part of|Is a)$", description: Display relationship to the broader term.}
   TermAssignment:
     description: An independent index term or an explicit link between a subject and a property.
     any_of:

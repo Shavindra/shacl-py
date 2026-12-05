@@ -664,3 +664,37 @@ def test_equipment_template_record_and_graph_navigation(page):
         row.get_by_role("link", name="Bench multimeter").click()
         expect(page.get_by_role("heading", name="Bench multimeter")).to_be_visible()
         expect(nav.get_by_role("link", name="Connections")).to_be_visible()
+
+
+def test_v4_term_browser_groups_inherited_and_standalone_usage(page, tmp_path):
+    (tmp_path / "metadata.yaml").write_text("""
+catalogue:
+  project:
+    pid: urn:example:terms
+    term_vocabulary:
+      - {id: 'urn:nucleus', label: Nucleus, role: subject, category: Compartment}
+      - {id: 'urn:envelope', label: Envelope, broader: 'urn:nucleus', broader_relation: Part of}
+  publications:
+    - pid: urn:p
+      title: Study
+      dataset_links: [{dataset: 'urn:d', role: describes}]
+  datasets:
+    - {pid: 'urn:d', title: Table one, index_terms: [{subject: 'urn:envelope'}]}
+    - {pid: 'urn:s', title: Table two, index_terms: [{subject: 'urn:nucleus'}]}
+""")
+    with serve_project(tmp_path) as root:
+        page.goto(root + "#section=terms")
+        panel = page.locator(".term-browser")
+        panel.get_by_role("link", name="Compartment 2", exact=True).click()
+        panel.locator(".term-row").filter(has_text="Nucleus").first.click()
+        expect(panel.locator("main h2")).to_have_text("Nucleus")
+        expect(panel.locator(".term-meta")).to_contain_text("1 paper and 2 datasets")
+        expect(panel.locator(".term-uses")).to_contain_text("via Envelope")
+        expect(panel.locator(".term-uses")).to_contain_text("Standalone datasets")
+        panel.locator(".term-intro").get_by_role("link", name="Envelope").click()
+        expect(panel.locator("main h2")).to_have_text("Envelope")
+        expect(panel.locator(".term-intro")).to_contain_text("Part of Nucleus")
+        page.go_back()
+        expect(panel.locator("main h2")).to_have_text("Nucleus")
+        panel.get_by_role("searchbox").fill("urn:envelope")
+        expect(panel.locator(".term-row")).to_have_count(1)

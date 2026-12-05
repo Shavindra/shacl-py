@@ -460,3 +460,24 @@
 .study .panel-grid figcaption{gap:2px;margin-top:6px;font-size:12px}
 .study .record-links{margin:8px 0}
 .study .record-links ul{padding-left:1.5em}
+
+.study .term-browser{grid-template-columns:minmax(200px,280px) minmax(0,1fr)}
+.study .term-browser main{padding:22px 28px 40px;display:flex;flex-direction:column;gap:22px}
+.study .term-row{display:block;padding:9px 16px;text-decoration:none}
+.study .term-row.selected{background:#fff;box-shadow:inset 3px 0 #111,0 1px 2px #0001}
+.study .term-row b{font-size:14px;font-weight:500}
+.study .term-row>span,.study .term-meta,.study .term-dataset{display:flex;align-items:baseline;gap:10px}
+.study .term-row>span,.study .term-browser small,.study .term-kind{font:11px 'IBM Plex Mono',monospace;color:#6b6b6b}
+.study .term-row small,.study .term-dataset small{margin-left:auto;text-align:right}
+.study .term-intro{display:grid;gap:8px}
+.study .term-kind{text-transform:uppercase;letter-spacing:.06em}
+.study .term-intro h2,.study .graph-toolbar h1{font:600 19px/1.3 'IBM Plex Sans',sans-serif;margin:0}
+.study .term-meta{flex-wrap:wrap;font-size:12.5px;color:#666}
+.study .term-intro a{text-decoration:underline}
+.study .term-uses{border-top:1px solid #e4e4e4}
+.study .term-uses section{padding:12px 0;border-bottom:1px solid #e4e4e4}
+.study .term-paper{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}
+.study .term-paper span{grid-column:1/-1}
+.study .term-paper,.study .term-dataset{padding:6px 8px;margin:0 -8px}
+.study .term-dataset{padding-left:24px}
+.study .term-uses a:hover,.study .term-row:hover{background:#f4f4f4}

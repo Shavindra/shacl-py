@@ -2287,6 +2287,11 @@
           "description": "A broader term in the same vocabulary.",
           "type": "string"
         },
+        "broader_relation": {
+          "description": "Display relationship to the broader term.",
+          "pattern": "^(Part of|Is a)$",
+          "type": "string"
+        },
         "category": {
           "description": "Display category such as Compartment or Sampling site. Defaults to the broader category or the term's role.",
           "pattern": "\\S",
