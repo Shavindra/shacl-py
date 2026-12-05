@@ -93,6 +93,7 @@
 .study .layout,.study .split{display:grid;grid-template-columns:minmax(200px,280px) minmax(0,1fr)}
 .study .layout{flex:1;min-height:calc(100vh - 52px)}
 .study aside{background:#fafafa;border-right:1px solid #e4e4e4;padding-bottom:16px}
+.study .layout>aside{max-height:calc(100dvh - 52px);min-height:0;overflow-y:auto;overscroll-behavior-y:contain}
 .study .tools{padding:16px 16px 10px;display:flex;flex-direction:column;gap:10px}
 .study .tools .cap{display:flex;align-items:baseline;justify-content:space-between}
 .study .chips{gap:6px;flex-wrap:wrap}
