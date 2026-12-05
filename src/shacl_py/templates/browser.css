@@ -497,3 +497,24 @@
 .study .v4-graph .graph-legend .metadata::before{border-top:1px dashed #888}
 .study .v4-graph .graph-legend .keyword-match::before{border-color:#888}
 .study .v4-graph .graph-legend .text-match::before{border-top:1.5px dotted #aaa}
+
+@media(min-width:761px){
+  .study:not(.graph-view){height:100dvh;min-height:0;overflow:hidden}
+  .study header{flex:none}
+  .study .layout,.study main.references{min-height:0;overflow:hidden}
+  .study .layout>main,.study .filepage{min-height:0;overflow:auto}
+  .study .layout>aside,.study .collection-detail>aside{height:100%;min-height:0;position:static}
+  .study .layout>aside .tools{flex:none;max-height:70%;overflow:auto}
+  .study main:has(>.split)>.heading{flex:none}
+  .study .split{min-height:10rem}
+  .study .split>aside,.study .split>article{min-height:0;overflow:auto}
+  .study .split>aside{overflow:hidden}
+  .study .split>aside form{flex:none}
+  .study .dataset-list{min-height:0;overflow:auto}
+  .study .references>article{min-height:0;overflow:auto}
+  .study .references .filebar{position:sticky;top:0;z-index:1;background:#fff}
+}
+@media(max-width:760px){
+  .study .term-browser main{padding:16px}
+  .study .term-browser>aside{max-height:min(50dvh,360px)}
+}
