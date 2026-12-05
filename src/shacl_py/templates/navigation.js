@@ -76,7 +76,17 @@ export default function ({ parentElement, setStateValue, setTriggerValue }) {
         }
     }, { ...options, capture: true });
 
+    let selectedTerm;
     function restoreControls() {
+        const row = document.querySelector(".term-browser .term-row.selected");
+        if (row && row !== selectedTerm) {
+            selectedTerm = row;
+            const list = row.parentElement;
+            const bounds = list.getBoundingClientRect();
+            const selected = row.getBoundingClientRect();
+            if (selected.top < bounds.top) list.scrollTop += selected.top - bounds.top;
+            else if (selected.bottom > bounds.bottom) list.scrollTop += selected.bottom - bounds.bottom;
+        }
         restoreInput();
         const panel = document.querySelector(notesSelector);
         if (panel && !panel.open && panel.dataset.conceptNotes === parentElement.openNotes) {

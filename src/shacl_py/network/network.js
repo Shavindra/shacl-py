@@ -27,6 +27,27 @@ function caption(title) {
     return lines.map(line => line.length > 24 ? line.slice(0, 23).trimEnd() + "…" : line);
 }
 
+// Keep each visible child beside its parent, one level farther from the centre.
+function compartmentRing(nodes, edges) {
+    const compartments = nodes.filter(n => n.kind === "Compartment");
+    const byId = new Map(compartments.map(n => [n.id, n]));
+    const hierarchy = edges.filter(e => e.style === "hierarchy" && byId.has(e.source) && byId.has(e.target));
+    const children = d3.group(hierarchy, e => e.target);
+    const childIds = new Set(hierarchy.map(e => e.source));
+    const ordered = [];
+    const visited = new Set();
+    function visit(node, depth) {
+        if (visited.has(node)) return;
+        visited.add(node);
+        node.depth = depth;
+        ordered.push(node);
+        for (const edge of children.get(node.id) || []) visit(byId.get(edge.source), depth + 1);
+    }
+    for (const n of compartments) if (!childIds.has(n.id)) visit(n, 0);
+    for (const n of compartments) visit(n, 0);
+    return ordered;
+}
+
 function edgePath({source, target, bend}) {
     const {x, y} = source;
     if (source === target) {
@@ -63,12 +84,13 @@ export default function ({parentElement, data}) {
             edge.bend = (i - (group.length - 1) / 2) * (edge.source <= edge.target ? 35 : -35);
         });
     }
-    const ring = data.mode === "compartments" ? nodes.filter(n => n.kind === "Compartment") : [];
+    const ring = data.mode === "compartments" ? compartmentRing(nodes, edges) : [];
     const radius = Math.max(160, ring.length * 15);
     ring.forEach((n, i) => {
         n.angle = 2 * Math.PI * i / ring.length - Math.PI / 2;
-        n.fx = radius * Math.cos(n.angle);
-        n.fy = radius * Math.sin(n.angle);
+        const distance = radius + n.depth * 28;
+        n.fx = distance * Math.cos(n.angle);
+        n.fy = distance * Math.sin(n.angle);
     });
     const simulation = d3.forceSimulation(nodes)
         .force("link", d3.forceLink(edges).id(node => node.id).distance(e => ring.length ? (e.predicate === "Has dataset" ? 40 : 70) : 145))
@@ -105,10 +127,14 @@ export default function ({parentElement, data}) {
     symbols["empty-compartment"] = symbols.compartment;
     points.append("path").attr("class", "mark").attr("d", n => research ? symbols[n.marker] || marks[n.marker] : marks[n.marker]);
     if (research) {
+        points.filter(n => n.depth > 0).select(".mark").attr("transform", "scale(.72)");
         points.append("text").attr("y", n => n.angle === undefined ? 15 : 4 + Math.sin(n.angle)*13)
             .attr("x", n => n.angle === undefined ? 0 : Math.cos(n.angle)*15)
             .style("text-anchor", n => n.angle === undefined || Math.abs(Math.cos(n.angle)) < .2 ? "middle" : Math.cos(n.angle) > 0 ? "start" : "end")
-            .text(n => n.kind === "Compartment" || n.label.length <= 30 ? n.label : n.label.slice(0,29) + "…");
+            .text(n => {
+                const label = n.caption || n.label;
+                return n.kind === "Compartment" || label.length <= 30 ? label : label.slice(0,29) + "…";
+            });
     } else {
         points.append("text").attr("y", 27).selectAll("tspan").data(node => node.lines).join("tspan")
             .attr("x", 0).attr("dy", (_, i) => i ? "1.1em" : 0).text(line => line);

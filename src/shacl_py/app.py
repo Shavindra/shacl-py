@@ -470,7 +470,7 @@ def browse(
                 term_route=term_route,
                 browser=browser,
                 field=field,
-                cite=short_citation,
+                cite=lambda paper: short_citation(paper, publication_year(paper)),
                 term_results=term_index.results(
                     q, subject, term, is_starred, keyword=keyword
                 )
@@ -619,6 +619,12 @@ def browse(
             data = graph.network_data()
             if v4:
                 data["mode"] = mode
+                citations = {
+                    url(p.route): short_citation(p, publication_year(p)) for p in papers
+                }
+                for node in data["nodes"]:
+                    if node["id"] in citations:
+                        node["caption"] = citations[node["id"]]
                 for edge in data["edges"]:
                     edge["style"] = STYLES.get(edge["predicate"], "metadata")
             network(data=data, key="record_network")
