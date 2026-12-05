@@ -541,3 +541,8 @@
 .study .csv-scroll .number{text-align:right;font-variant-numeric:tabular-nums}
 .study .csv-row-detail dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));column-gap:28px}
 .study .csv-row-detail dl div{display:grid;grid-template-columns:minmax(80px,35%) 1fr;gap:12px;border-bottom:1px solid #eee;padding:6px 0;overflow-wrap:anywhere}
+.study .term-browser .chip{gap:6px;min-height:24px;padding:0 10px}
+.study .term-uses a,.study .term-row:hover{text-decoration:none}
+.study .term-row.selected{color:#111}
+.study .v4-graph .graph-help{text-align:right;font-size:12px;color:#888}
+.st-key-shacl_viewer:has(.v4-graph){gap:0}

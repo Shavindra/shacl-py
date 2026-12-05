@@ -7,15 +7,15 @@
     <div class="graph-actions">
       {% if params.get('record') or params.get('collection') or params.get('label') or params.get('q') or relation %}<a href="{{ url({}, section='graph') }}" target="_self">Show full graph</a>{% endif %}
       {% if v4 %}
-      {% for label,param,choices,selected in [('Focus','focus',[('Compartments','compartments'),('Everything','everything')],mode),('Sub-compartments','sub',[('Show','show'),('Roll up','roll')],'roll' if roll else 'show')] %}
+      {% for label,param,choices,selected in [('Focus','graph_focus',[('Compartments','compartments'),('Everything','everything')],mode),('Sub-compartments','sub',[('Show','show'),('Roll up','roll')],'roll' if roll else 'show')] %}
       <div class="graph-options" role="group" aria-label="{{ label }}">{{ label }}
       {% for title,value in choices %}<a class="chip {{ 'active' if value==selected }}" target="_self" href="{{ url(dict(params, **{param:value}),relation=none,section='graph') }}">{{ title }}</a>{% endfor %}</div>{% endfor %}{% endif %}
       {% if predicates and (not v4 or mode=='everything') %}
       <form class="graph-filter" method="get" target="_self">
-        {% for key in ('section','record','collection','entry','label','q','focus','sub') if key in params %}<input type="hidden" name="{{ key }}" value="{{ params[key] }}">{% endfor %}
+        {% for key in ('section','record','collection','entry','label','q','graph_focus','sub') if key in params %}<input type="hidden" name="{{ key }}" value="{{ params[key] }}">{% endfor %}
         <label>Relationship <select name="relation">
-          <option value="">All</option>
-          {% for predicate in predicates %}<option value="{{ predicate }}"{% if predicate==relation %} selected{% endif %}>{{ predicate }}</option>{% endfor %}
+          <option value="">All{% if v4 %} ({{ relation_counts.values()|sum }}){% endif %}</option>
+          {% for predicate in predicates %}<option value="{{ predicate }}"{% if predicate==relation %} selected{% endif %}>{{ predicate }}{% if v4 %} ({{ relation_counts[predicate] }}){% endif %}</option>{% endfor %}
         </select></label>
       </form>
       {% endif %}
@@ -27,7 +27,7 @@
     {% for marker,label in [('compartment','Compartment'),('empty-compartment','No linked data yet'),('paper','Paper'),('dataset','Dataset'),('term','Term'),('has-dataset','has dataset'),('metadata','compartment, from metadata' if mode=='compartments' else 'uses term'),('hierarchy','part of / is a'),('keyword-match','compartment, keyword'),('text-match','compartment, title/abstract/description')] if marker!='term' or mode=='everything' %}<li class="{{ marker }}">{{ label }}</li>{% endfor %}
     {% else %}{% for kind, marker in graph.legend %}<li class="{{ marker }}">{{ kind }}</li>{% endfor %}{% endif %}
   </ul>
-  <p>Drag the background to pan, drag a node to move it and scroll to zoom. Select a node to open it.</p>
+  <p class="graph-help">Drag to pan, scroll to zoom, drag a node to move it. Click a node to open it.</p>
   {% elif relation %}<p>No matching relationships.</p>{% else %}<p>No matching records.</p>{% endif %}
   {% if graph.edges %}
   <details>

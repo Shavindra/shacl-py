@@ -24,32 +24,26 @@ def research_graph(index, base, mode, roll, query):
     compartments = [e for e in index.entries.values() if e.kind == "Compartment"]
     focused = mode == "compartments"
     base_nodes = {tuple(sorted(n.route.items())): n for n in base.nodes}
-    records = {
-        key: base_nodes.get(
-            tuple(sorted(item.route.items())),
-            GraphNode(
-                "Paper" if item.is_publication else "Dataset",
-                item.label,
-                item.route,
-                "paper" if item.is_publication else "dataset",
-            ),
-        )
-        for key, item in index.records.items()
-    }
-
-    # Match each alias as a whole word or phrase. Prefer a declaration on the
-    # record over a keyword, and a keyword over an occurrence in prose.
+    records = {}
     corpus = {}
-    for key, item in index.records.items():
-        fields = item.fields
-        corpus[key] = (
-            " ".join(metadata_labels(fields, KEYWORD_FIELDS)),
-            " ".join(
+    for key, descriptions in index.descriptions.items():
+        keywords, prose = [], []
+        for item in descriptions:
+            node = base_nodes.get(tuple(sorted(item.route.items())))
+            if node is not None:
+                records.setdefault(key, node)
+            keywords.extend(metadata_labels(item.fields, KEYWORD_FIELDS))
+            prose.extend(
                 v
-                for v in (item.label, fields.get("abstract"), fields.get("description"))
+                for v in (
+                    item.label,
+                    item.fields.get("abstract"),
+                    item.fields.get("description"),
+                )
                 if isinstance(v, str)
-            ),
-        )
+            )
+        if key in records:
+            corpus[key] = " ".join(keywords), " ".join(prose)
 
     def displayed(entry):
         seen = set()
@@ -75,7 +69,9 @@ def research_graph(index, base, mode, roll, query):
                 "compartment",
             )
         patterns = [re.escape(name.strip()) for name in entry.names if name.strip()]
-        pattern = re.compile(r"(?<!\w)(?:" + "|".join(patterns) + r")(?!\w)", re.IGNORECASE)
+        pattern = re.compile(
+            r"(?<!\w)(?:" + "|".join(patterns) + r")(?!\w)", re.IGNORECASE
+        )
         for key, (keywords, prose) in corpus.items():
             if key in entry.uses:
                 how = "From metadata"
@@ -99,9 +95,9 @@ def research_graph(index, base, mode, roll, query):
         if entry.parent in comp_nodes:
             edges.add((node, entry.relation, comp_nodes[entry.parent]))
     for dataset, owners in index.owners.items():
-        if focused and dataset not in active:
+        if dataset not in records or (focused and dataset not in active):
             continue
-        for owner in owners:
+        for owner in owners & records.keys():
             edges.add((records[owner], "Has dataset", records[dataset]))
             active.add(owner)
 
@@ -111,11 +107,12 @@ def research_graph(index, base, mode, roll, query):
     else:
         nodes.update(records.values())
         for entry in index.entries.values():
-            if entry.kind == "Compartment" or not entry.uses:
+            uses = entry.uses & records.keys()
+            if entry.kind == "Compartment" or not uses:
                 continue
             node = GraphNode("Term", entry.label, entry.route, "term")
             nodes.add(node)
-            edges.update((records[key], entry.kind, node) for key in entry.uses)
+            edges.update((records[key], entry.kind, node) for key in uses)
         # Keep template-defined relationships alongside the research projection.
         by_route = {tuple(sorted(n.route.items())): n for n in nodes}
         dataset_pairs = {(a, b) for a, p, b in edges if p == "Has dataset"}
@@ -161,3 +158,27 @@ def graph_stats(graph):
         f"{evidence['From metadata']} from metadata · {evidence['Keyword match']} from keywords · "
         f"{evidence['Text match']} text matches"
     )
+
+
+def relationship_filter(graph, selected):
+    """Use V4's evidence categories for filtering, retaining provenance on edges."""
+
+    def category(edge):
+        return "Compartment" if edge[2].kind == "Compartment" else edge[1]
+
+    counts = Counter(category(edge) for edge in graph.edges)
+    options = {
+        k: counts.pop(k, 0)
+        for k in ("Has dataset", "Compartment", "Technique", "Property", "Keyword")
+    }
+    options.update(sorted(counts.items()))
+    if not selected:
+        return graph, options
+    edges = [edge for edge in graph.edges if category(edge) == selected]
+    visible = {node for a, _, b in edges for node in (a, b)}
+    nodes = [
+        n
+        for n in graph.nodes
+        if n in visible or (selected == "Compartment" and n.kind == selected)
+    ]
+    return RecordGraph(nodes, edges, None), options

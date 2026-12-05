@@ -37,7 +37,12 @@ from shacl_py.browser import (
 from shacl_py.catalogue import Catalogue
 from shacl_py.collection import Collection
 from shacl_py.collection_view import detail_view, image_data
-from shacl_py.compartment_graph import STYLES, graph_stats, research_graph
+from shacl_py.compartment_graph import (
+    STYLES,
+    graph_stats,
+    relationship_filter,
+    research_graph,
+)
 from shacl_py.files import IMAGE_TYPES, inline_image, scoped_path
 from shacl_py.graph import record_graph
 from shacl_py.methods import (
@@ -439,16 +444,20 @@ def browse(
         st.html(template.render(context))
         return
     if section == "terms":
-        browser_index = BrowserIndex(
-            [*papers, *datasets], key_for, term_index, collections, namespaces
-        )
-    if section == "terms":
         subject, term, keyword = (
             params.get(k, "") for k in ("subject", "term", "keyword")
         )
         # Older bookmarks use the term parameter for general keywords.
         if term.startswith("keyword/"):
             keyword, term = keyword or term, ""
+        advanced = bool(q or subject or term or keyword or params.get("advanced"))
+        browser = (
+            None
+            if advanced
+            else BrowserIndex(
+                [*papers, *datasets], key_for, term_index, collections, namespaces
+            ).page(params)
+        )
         term_route = {
             "section": "terms",
             "subject": subject,
@@ -459,13 +468,14 @@ def browse(
             template.render(
                 context,
                 term_route=term_route,
-                browser=browser_index.page(params)
-                if not (q or subject or term or keyword or params.get("advanced"))
-                else None,
+                browser=browser,
+                field=field,
                 cite=short_citation,
                 term_results=term_index.results(
                     q, subject, term, is_starred, keyword=keyword
-                ),
+                )
+                if advanced
+                else None,
                 term_filters=term_index.filters(),
                 is_starred=is_starred,
             )
@@ -532,12 +542,17 @@ def browse(
         )
         return
     if section == "graph":
+        v4 = (
+            project.adapter == "research"
+            and any(c.key == "compartments" for c in collections)
+            and not (selected_item or params.get("collection") or params.get("label"))
+        )
         graph = record_graph(
             items,
             key_for,
             selected=selected_item,
             label=params.get("label"),
-            query=q,
+            query="" if v4 else q,
             project=project,
             collection_focus={
                 "section": f"collection/{params['collection']}",
@@ -546,12 +561,11 @@ def browse(
             if params.get("collection") and params.get("entry")
             else None,
         )
-        v4 = (
-            project.adapter == "research"
-            and any(c.key == "compartments" for c in collections)
-            and not (selected_item or params.get("collection") or params.get("label"))
+        mode = (
+            "everything"
+            if params.get("graph_focus") == "everything"
+            else "compartments"
         )
-        mode = "everything" if params.get("focus") == "everything" else "compartments"
         roll = params.get("sub") == "roll"
         if v4:
             browser_index = BrowserIndex(
@@ -559,17 +573,33 @@ def browse(
             )
             graph = research_graph(browser_index, graph, mode, roll, q)
         relation = params.get("relation", "")
-        predicates = {predicate for _, predicate, _ in graph.edges}
-        if v4 and mode == "compartments":
-            relation = ""
-        if relation:
-            predicates.add(relation)
-            graph = graph.with_relationship(relation)
+        relation_counts = {}
+        if v4:
+            if mode == "compartments":
+                relation = ""
+            graph, relation_counts = relationship_filter(graph, relation)
+            predicates = list(relation_counts)
+        else:
+            predicates = sorted(
+                {predicate for _, predicate, _ in graph.edges}
+                | ({relation} if relation else set())
+            )
+            if relation:
+                graph = graph.with_relationship(relation)
         st.html(
             template.render(
                 context,
                 graph=graph,
-                predicates=sorted(predicates),
+                predicates=predicates,
+                relation_counts=relation_counts,
+                graph_route={
+                    "section": "graph",
+                    **{
+                        k: params[k]
+                        for k in ("graph_focus", "sub", "relation")
+                        if params.get(k)
+                    },
+                },
                 relation=relation,
                 v4=v4,
                 mode=mode,

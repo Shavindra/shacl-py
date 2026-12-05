@@ -6,7 +6,13 @@ from dataclasses import dataclass, field
 from shacl_py.attributes import is_method_group, label_of, predicate_of, short_iri
 from shacl_py.browser import dataset_links
 from shacl_py.catalogue import Catalogue
-from shacl_py.methods import MethodIndex, declared_file_records, nodes, techniques
+from shacl_py.methods import (
+    MethodIndex,
+    declared_file_records,
+    file_attributes,
+    nodes,
+    techniques,
+)
 from shacl_py.terms import resolve
 
 
@@ -39,6 +45,7 @@ class BrowserIndex:
     def __init__(self, items, key_for, terms, collections, namespaces):
         self.entries = {}
         self.records = {}
+        self.descriptions = defaultdict(list)
         self.owners = defaultdict(set)
         self.children = defaultdict(list)
         self.methods = MethodIndex(collections, namespaces.values())
@@ -56,8 +63,11 @@ class BrowserIndex:
                         "entry": group.entry,
                     }
                     for row in group.members.values():
+                        aliases = row.get(collection.presentation.get("aliases"), [])
+                        if isinstance(aliases, str):
+                            aliases = [aliases]
                         entry.names.update(
-                            row.get(collection.presentation.get("aliases")) or []
+                            a for a in aliases or [] if isinstance(a, str)
                         )
 
         by_source = {(i.ref, i.key): key_for(i) for i in items if i.is_dataset}
@@ -66,6 +76,7 @@ class BrowserIndex:
         for item in items:
             key = key_for(item)
             self.records.setdefault(key, terms.records.get(key, item))
+            self.descriptions[key].append(item)
             if isinstance(item.source, Catalogue) and item.ref not in vocabularies:
                 vocabulary = {
                     v["id"]: v for v in item.source.data.get("term_vocabulary", [])
@@ -81,6 +92,11 @@ class BrowserIndex:
                 item.fields,
                 *declared_file_records(item).values(),
                 *item.linked_files,
+                *(
+                    {"attributes": list(file_attributes(rows))}
+                    for rows in getattr(item.source, "file_records", {}).values()
+                    if item.is_dataset
+                ),
             ]:
                 attrs = record.get("attributes", [])
                 facets = self.methods.facets(record)
@@ -145,7 +161,9 @@ class BrowserIndex:
         groups = defaultdict(list)
         for key in sorted(datasets, key=lambda k: self.records[k].label.casefold()):
             for owner in self.owners[key] or {None}:
-                groups[owner].append((self.records[key], uses[key]))
+                groups[owner].append(
+                    (self.records[key], uses[key], self.roles.get((owner, key), ""))
+                )
         papers.update(groups.keys() - {None})
         return {
             "papers": [
@@ -165,7 +183,7 @@ class BrowserIndex:
         )
         counts = Counter(e.kind for e in entries)
         kinds = ["All", "Compartment", "Technique", "Property", "Keyword"]
-        kinds.extend(sorted(counts.keys() - set(kinds)))
+
         kind = params.get("kind", "All")
         search = params.get("filter", "").strip().casefold()
         visible = [

@@ -8,13 +8,13 @@
 {% endfor %}</div></aside>
 <main>{% set e=browser.selected %}{% if e %}{% set usage=browser.usage[e] %}
 <div class="term-intro"><span class="term-kind">{{ e.kind }}</span><h2>{{ e.label }}</h2>
-<div class="term-meta">{% if e.id|lower!=e.label|lower %}<code>{{ e.id }}</code>{% endif %}<span>Used in {{ usage.papers|length }} paper{{ 's' if usage.papers|length!=1 }} and {{ usage.datasets }} dataset{{ 's' if usage.datasets!=1 }}{% if usage.inherited %}, including narrower terms{% endif %}</span>
+<div class="term-meta">{% if e.id|lower!=e.label|lower %}<code>{{ e.id }}</code>{% endif %}<span>Used in {{ usage.papers|length }} paper{{ 's' if usage.papers|length!=1 }}{% if usage.datasets %} and {{ usage.datasets }} dataset{{ 's' if usage.datasets!=1 }}{% endif %}{% if usage.inherited %}, including narrower terms{% endif %}</span>
 {% if e.collection %}<a target="_self" href="{{ url(e.collection) }}">Open in Compartments</a>{% endif %}</div>
 {% if e.parent %}<div>{{ e.relation }} <a target="_self" href="{{ url(e.parent.route) }}">{{ e.parent.label }}</a></div>{% endif %}
 {% if browser.children[e] %}<div>Includes {% for child in browser.children[e]|sort(attribute='label') %}<a target="_self" href="{{ url(child.route) }}">{{ child.label }}</a> {% endfor %}</div>{% endif %}</div>
 <div class="term-uses">
-{% macro dsrow(item,via) %}<a class="term-dataset" target="_self" href="{{ url(item.route,section='datasets') }}">{{ item.label }}<small>{% if via %}via {{ via }} · {% endif %}{{ item.fields.get('format','') }}</small></a>{% endmacro %}
+{% macro dsrow(item,via,role) %}<a class="term-dataset" target="_self" href="{{ url(item.route,section='datasets') }}">{{ item.label }}<small>{% if via %}via {{ via }} · {% endif %}{{ [role,field(item,'format','encodingFormat','media_type')]|select|join(' · ') }}</small></a>{% endmacro %}
 {% for paper,via,datasets in usage.papers %}<section><a class="term-paper" target="_self" href="{{ url(paper.route,section='papers') }}"><b>{{ cite(paper) }}</b><small>{{ 'Datasets only' if via is none else ('via ' ~ via if via else 'Paper record') }}</small><span>{{ paper.label }}</span></a>
-{% for item,via in datasets %}{{ dsrow(item,via) }}{% endfor %}</section>{% endfor %}
-{% if usage.standalone %}<section><b>Standalone datasets</b>{% for item,via in usage.standalone %}{{ dsrow(item,via) }}{% endfor %}</section>{% endif %}</div>
+{% for item,via,role in datasets %}{{ dsrow(item,via,role) }}{% endfor %}</section>{% endfor %}
+{% if usage.standalone %}<section><b>Standalone datasets</b>{% for item,via,role in usage.standalone %}{{ dsrow(item,via,role) }}{% endfor %}</section>{% endif %}</div>
 {% else %}<p>No matching terms.</p>{% endif %}</main></div>
