@@ -369,3 +369,24 @@ collections:
     kinds = browser.page({})["kinds"]
     assert "Sampling site" in kinds
     assert ("Compartment" in kinds) == enabled
+
+
+def test_figures_do_not_reorder_the_default_dataset(tmp_path):
+    (tmp_path / "metadata.yaml").write_text("""catalogue:
+  project: {pid: 'urn:root'}
+  publications:
+    - pid: urn:paper
+      title: Report
+      figures: [{label: Chart, related_datasets: ['urn:second']}]
+      dataset_links:
+        - {dataset: 'urn:first', role: describes}
+        - {dataset: 'urn:second', role: reuses}
+  datasets:
+    - {pid: 'urn:first', title: Observations}
+    - {pid: 'urn:second', title: Summary}
+""")
+    project, _ = read(tmp_path)
+    [paper] = [i for i in project.index.items if i.is_publication]
+    assert [
+        (item.label, role) for item, role in project.index.neighbours(paper).items()
+    ] == [("Observations", "Describes"), ("Summary", "Reuses")]

@@ -197,7 +197,10 @@ class ProjectLinks:
 
     def neighbours(self, item):
         # Prefer an explicitly typed relationship to any inferred association.
-        return neighbours(item, self.items, self.declared) | self.related[item]
+        links = neighbours(item, self.items, self.declared) | self.related[item]
+        # The first linked record is the initial selection. Keep the authored
+        # order even when a figure or a review also mentions a later dataset.
+        return {other: links[other] for other in self.items if other in links}
 
     @staticmethod
     def page_key(route):
