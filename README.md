@@ -454,6 +454,12 @@ retrieval. Serving lists local availability and leaves research files untouched.
 The CLI runs directly from the installed package. See [metadata, file selection and local setup](docs/local-setup.md)
 and the [schema attribution](src/shacl_py/schemas/PROVENANCE.md).
 
+## Contributing
+
+Start with the [ten coding principles](CODING_STANDARDS.md). The
+[Python implementation guide](docs/python-standards.md) covers design
+thresholds, test cases and the checks to run before submitting a change.
+
 ## Beta releases
 
 Target `develop` for features and use Conventional Commit subjects. A push to
