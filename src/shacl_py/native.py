@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from shacl_py.files import read_metadata, scoped_path
+from shacl_py.project import read_json
 from shacl_py.sources import stored_records
 from shacl_py.study import read_study
 
@@ -95,13 +96,13 @@ def read_sources(path, root):
         return [MetadataSource(reference, path.parent, data, entries)]
     text = read_metadata(path)
     try:
-        data = json.loads(text)
+        data = read_json(text)
     except json.JSONDecodeError:
         if not text.strip() or (
             path.name != "metalad.json" and path.suffix != ".jsonl"
         ):
             raise
-        data = [json.loads(line) for line in text.splitlines() if line.strip()]
+        data = [read_json(line) for line in text.splitlines() if line.strip()]
     if not isinstance(data, (dict, list)) or (
         isinstance(data, list) and not all(isinstance(item, dict) for item in data)
     ):

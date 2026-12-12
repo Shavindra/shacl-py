@@ -246,6 +246,19 @@ def detail_view(collection, params):
         and (not query or query in searchable(g.members))
         and (not term or matches(g, collection, term))
     ]
+
+    def preferred(group):
+        if query or term:
+            matches = [
+                k
+                for k, row in group.members.items()
+                if all(text in searchable({k: row}) for text in (query, term) if text)
+            ]
+            if len(matches) == 1:
+                return matches[0]
+        return group.entry
+
+    preferred_entries = {g.entry: preferred(g) for g in shown}
     entry = params.get("entry")
     group = (
         next((g for g in shown if entry in g.members), None)
@@ -256,6 +269,7 @@ def detail_view(collection, params):
     result = {
         "scope": scope,
         "shown": shown,
+        "preferred_entries": preferred_entries,
         "group": group,
         "unassigned_count": len(unassigned),
     }
@@ -263,7 +277,7 @@ def detail_view(collection, params):
         return result | {"reference_page": reference_page(unassigned, groups, layout)}
     if not group:
         return result
-    entry = entry or group.entry
+    entry = entry or preferred_entries[group.entry]
     variant = next(
         (
             v

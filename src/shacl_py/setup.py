@@ -1,7 +1,6 @@
 """Interactive setup for the installed CLI. All writes occur after validation."""
 
 from shacl_py.catalogue import (
-    record_validator,
     validate_catalogue,
     validate_structure,
 )
@@ -24,11 +23,8 @@ def setup_project(args, review_layout=None):
     study = MetadataFile.read(host / ".studyminimeta.yaml")
     study.data.setdefault("person", {})
     validate_study(study.data, study.path)
-    legacy = {k: v for k, v in meta.data.items() if k != "catalogue"}
-    if legacy:
-        problem = next(record_validator().iter_errors(legacy), None)
-        if problem:
-            raise ValueError(f"{meta.path}: {problem.json_path}: {problem.message}")
+    if meta.data.keys() - {"catalogue"}:
+        raise ValueError(f"{meta.path}: use catalogue.publications for paper metadata")
     initial = "catalogue" not in meta.data
     if initial:
         stored = stored_metadata(
@@ -37,7 +33,6 @@ def setup_project(args, review_layout=None):
             descriptors=METADATA_FILES - {"paper.json"},
         )
         hint = initial_fields(root, stored.get(root), descriptors=("project.json",))
-        hint.update(legacy)
         dataset_info = study.data.get("dataset", {}) if host == root else {}
         study_info = study.data.get("study", {}) if host == root else {}
         name = (

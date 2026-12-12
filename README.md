@@ -8,12 +8,12 @@ read-only research views take inspiration from the Psychoinformatics team's
 
 ## Install
 
-Use pip and Git in an **already active Python 3.14+ environment**, including
-Conda. This installs or updates the package directly from GitHub.
+Use Python 3.14 or newer. Install the base viewer for YAML and JSON
+collections. The research extra adds DataLad, StudyMiniMeta, BibTeX and Zotero.
 
 ~~~sh
-python --version
-python -m pip install --upgrade -r https://raw.githubusercontent.com/Shavindra/shacl-py/main/requirements.txt
+python -m pip install --upgrade --pre shacl-py
+python -m pip install --upgrade --pre 'shacl-py[research]'
 shacl-py --help
 ~~~
 
@@ -218,7 +218,6 @@ For a synced library, add `--web-library users/ID` or `--web-library groups/ID` 
 
 The command reads `configuration.env` at the project root selected by `--project` (the current directory by default). Command-line options take precedence over environment variables, then file values. Use `--collection`, `--into` or `--desktop` for one run. New references go in the configured catalogue, which must be listed under `catalogue.includes`, or in the root `metadata.yaml` by default. Existing papers keep their catalogue locations. Keep files containing a read key out of Git.
 
-`shacl-py import-zotero` remains available as an alias.
 
 ### Import a bibliography file
 
@@ -424,11 +423,53 @@ collections:
 ## Other commands
 
 - `shacl-py validate ROOT` checks records again after you edit them.
-- `shacl-py init DIR` creates one flat record, preserving existing metadata.
-- `shacl-py generate ROOT` generates flat records for the immediate project
-  folders. Existing flat records and their file-selection rules remain readable.
+
+### Publications without datasets
+
+A publication belongs in `catalogue.publications`, even when it has no
+dataset, attachment or local folder. A file listed in `catalogue.includes`
+starts directly with `publications:`, as in [the research example](examples/research).
+Keep each dataset's PID distinct, including when several share a landing page.
+
+~~~yaml
+catalogue:
+  project: {pid: 'urn:reading'}
+  publications:
+    - {pid: 'urn:paper:1', title: A review}
+~~~
+
+This beta retires the flat paper format, its glob rules, `init`, `generate`
+and the Zotero command alias. Use `setup`, `file_groups` and `integration zotero`.
+Unsupported paper files are reported without rewriting them.
+
+Each metadata file has a 1,000,000-byte limit. Split larger catalogues using
+includes. JSON collections use strict JSON with unique keys. Collection schemas
+enforce URI, date and date-time formats offline. Collections can share a data
+file and schema. Parsing and validation are reused for one load.
+The optional `research_role: compartments` setting on a collection or its
+template enables the specialised term, method and graph views under any ID.
 
 Use ordinary folders or use DataLad with git-annex for versioning and content
 retrieval. Serving lists local availability and leaves research files untouched.
 The CLI runs directly from the installed package. See [metadata, file selection and local setup](docs/local-setup.md)
 and the [schema attribution](src/shacl_py/schemas/PROVENANCE.md).
+
+## Beta releases
+
+Target `develop` for features and use Conventional Commit subjects. A push to
+`develop` updates one `release/beta` PR into `main`. The next release is
+`v0.4.1-beta.16` (`0.4.1b16` on PyPI). Refreshing a PR keeps its number.
+The counter advances with each accepted release. Stable releases need a separate decision.
+
+Configure the repository variable `RELEASE_APP_ID` and secret
+`RELEASE_APP_PRIVATE_KEY` for a GitHub App installed with contents and pull
+requests write access. Protect `main` and require CI. Keep the PyPI Trusted
+Publisher set to `Shavindra/shacl-py`, workflow `publish.yml` and environment
+`pypi`. Restrict that environment to `main`.
+
+Check private consumers with the release PR's exact commit before merging.
+The merge triggers fresh checks, a GitHub prerelease with SHA256SUMS, then
+OIDC publication of those same distributions and an installation smoke test.
+An ordinary push, a tag or a manually created release cannot publish to PyPI.
+On failure rerun the failed jobs for the original commit. A hash mismatch stops
+the retry. Merge the subsequent sync PR back into `develop` using a merge commit.

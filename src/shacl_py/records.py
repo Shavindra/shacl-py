@@ -1,85 +1,21 @@
 """Offline schema validation and filesystem-only discovery."""
 
-import glob
 import os
-import re
-from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 import yaml
 
-from shacl_py.catalogue import SCHEMAS, Catalogue, record_validator, validate_catalogue
+from shacl_py.catalogue import Catalogue, record_validator, validate_catalogue
 from shacl_py.catalogue_files import catalogue_parts, merged_catalogue
 from shacl_py.collection import Collection, load_collections
 from shacl_py.files import (
-    FILE_PATTERN_SLOTS,
     IGNORED,
-    _file_row,
-    _paths_below,
-    in_git_tree,
     read_metadata,
 )
 from shacl_py.native import MetadataSource, entities, read_sources, read_store
 from shacl_py.project import RESEARCH_TYPES, load_project, project_root
 from shacl_py.project_links import ProjectLinks
 from shacl_py.sources import METADATA_FILES
-
-__all__ = [
-    "FILE_PATTERN_SLOTS",
-    "SCHEMAS",
-    "Paper",
-    "discover",
-    "list_files",
-    "load_records",
-    "project_files",
-    "read_metadata",
-    "record_validator",
-    "validate_file_patterns",
-]
-
-DATA_PATTERNS = tuple(
-    f"**/*.{suffix}"
-    for suffix in (
-        "csv",
-        "csv.gz",
-        "tsv",
-        "tsv.gz",
-        "xls",
-        "xlsx",
-        "xlsm",
-        "ods",
-        "parquet",
-        "feather",
-        "arrow",
-        "h5",
-        "hdf5",
-        "npy",
-        "npz",
-        "tif",
-        "tiff",
-    )
-)
-DATASET_PATTERNS = (
-    "**/README",
-    "**/README.*",
-    "**/LICENSE",
-    "**/LICENSE.*",
-    "**/CITATION.cff",
-    "**/.studyminimeta.yaml",
-    "**/dataset_description.json",
-    "**/datapackage.json",
-    "metadata.yaml",
-    "project.json",
-    "paper.json",
-    "metalad.json",
-)
-
-
-@dataclass
-class Paper:
-    metadata: Path
-    folder: Path
-    data: dict
 
 
 def discover(root: Path, names=("metadata.yaml",)) -> list[Path]:
@@ -98,16 +34,9 @@ def discover(root: Path, names=("metadata.yaml",)) -> list[Path]:
     return sorted(found)
 
 
-def validate_file_patterns(rules: dict):
-    validator = record_validator()
-    for slot, value in rules.items():
-        for error in validator.descend(value, validator.schema["properties"][slot]):
-            raise ValueError(f"{slot}: {error.message}")
-
-
 def load_records(
-    root: Path, *, metalad=False, project=None, include_linked=False
-) -> tuple[list[Paper | Catalogue | MetadataSource | Collection], list[str]]:
+    root: Path, *, metalad=False, project=None, include_linked=False, pending=None
+) -> tuple[list[Catalogue | MetadataSource | Collection], list[str]]:
     base = project_root(root)
     try:
         project = project or load_project(base)
@@ -151,7 +80,9 @@ def load_records(
             raise ValueError("--metalad requires the research adapter")
         paths = []
         if not metalad:
-            collections, errors, claimed = load_collections(root, project=project)
+            collections, errors, claimed = load_collections(
+                root, project=project, pending=pending
+            )
             records.extend(collections)
             if research:
                 paths = [
@@ -182,15 +113,13 @@ def load_records(
                     included.update(parts)
                     graph = merged_catalogue(graph, parts)
                 validate_catalogue(
-                    graph, path.parent, relationships=project.relationships
+                    graph,
+                    path.parent,
+                    relationships=project.relationships,
+                    defer_links=True,
                 )
-                legacy = {
-                    key: value for key, value in data.items() if key != "catalogue"
-                }
-                if legacy:
-                    problem = next(record_validator().iter_errors(legacy), None)
-                    if problem:
-                        raise ValueError(f"legacy record: {problem.message}")
+                if data.keys() - {"catalogue"}:
+                    raise ValueError("use catalogue.publications for paper metadata")
                 reference_ids = frozenset(
                     paper["pid"]
                     for part in parts.values()
@@ -198,7 +127,19 @@ def load_records(
                     for paper in part.get("publications", [])
                 )
                 records.append(
-                    Catalogue(path, graph, data, project.relationships, reference_ids)
+                    Catalogue(
+                        path,
+                        graph,
+                        data,
+                        project.relationships,
+                        reference_ids,
+                        {
+                            row["pid"]: source
+                            for source, part in parts.items()
+                            for slot in ("datasets", "publications")
+                            for row in part.get(slot, [])
+                        },
+                    )
                 )
                 continue
             if (
@@ -206,7 +147,12 @@ def load_records(
                 and "pid" in data
                 and not any(
                     slot in data
-                    for slot in ("local_folder", "review_status", *FILE_PATTERN_SLOTS)
+                    for slot in (
+                        "local_folder",
+                        "review_status",
+                        "data_file_patterns",
+                        "dataset_file_patterns",
+                    )
                 )
             ):
                 concepts = record_validator("catalogue")
@@ -231,34 +177,18 @@ def load_records(
                     )
                 )
                 continue
-            problems = list(record_validator().iter_errors(data))
-            if problems:
-                for error in problems:
-                    field = ".".join(map(str, error.absolute_path)) or "record"
-                    errors.append(f"{path}: {field}: {error.message}")
-                continue
-            folder_value = Path(data["local_folder"])
-            if folder_value.is_absolute():
-                raise ValueError("local_folder must be relative to metadata.yaml")
-            folder = (path.parent / folder_value).resolve()
-            if not folder.is_relative_to(root):
-                raise ValueError("local_folder escapes the supplied root")
-            if not folder.is_dir():
-                raise ValueError("local_folder does not exist or is not a directory")
-            records.append(Paper(path, folder, data))
+            raise ValueError(
+                "unsupported metadata format. Put papers under catalogue.publications (datasets are optional)"
+            )
         except (OSError, TypeError, ValueError, yaml.YAMLError) as error:
             errors.append(f"{path}: {error}")
     for path in paths:
         if path.name != "metadata.yaml":
             try:
-                records.extend(read_sources(path, root))
+                records.extend(read_sources(path, base))
             except (OSError, ValueError, TypeError, yaml.YAMLError) as error:
                 errors.append(f"{path}: {error}")
-    if (
-        single_file
-        and linked_collections
-        and any(isinstance(r, Catalogue) for r in records)
-    ):
+    if single_file and linked_collections and records:
         all_records, project_errors = load_records(base, project=project)
         return (all_records if include_linked else records), list(
             dict.fromkeys([*errors, *project_errors])
@@ -266,40 +196,3 @@ def load_records(
     project.index = ProjectLinks(project, records, base)
     errors.extend(project.index.errors)
     return records, errors
-
-
-def _compile_patterns(patterns):
-    return [
-        re.compile(
-            glob.translate(str(PurePosixPath(p)), recursive=True, seps="/"),
-            re.IGNORECASE,
-        )
-        for p in patterns
-    ]
-
-
-def list_files(folder: Path, section: str) -> list[dict]:
-    """List a directory without applying the viewer's display rules."""
-    return [
-        _file_row(path, str(path.relative_to(folder)))
-        for path in _paths_below(folder / section, skip_hidden_dirs=False)
-    ]
-
-
-def project_files(record: Paper) -> tuple[list[dict], list[dict]]:
-    """Classify paths relative to local_folder, without opening file contents."""
-    data = record.data.get("data_file_patterns")
-    dataset = record.data.get("dataset_file_patterns")
-    data_rules = _compile_patterns(DATA_PATTERNS if data is None else data)
-    dataset_rules = _compile_patterns(DATASET_PATTERNS if dataset is None else dataset)
-    check_pointers = in_git_tree(record.folder)
-    data_rows, dataset_rows = [], []
-    for path in _paths_below(record.folder, skip_hidden_dirs=True):
-        if path.name.casefold() in {".git", ".gitkeep", ".keep", ".ds_store"}:
-            continue
-        relative = path.relative_to(record.folder).as_posix()
-        if any(rule.fullmatch(relative) for rule in dataset_rules):
-            dataset_rows.append(_file_row(path, relative, check_pointers))
-        elif any(rule.fullmatch(relative) for rule in data_rules):
-            data_rows.append(_file_row(path, relative, check_pointers))
-    return data_rows, dataset_rows

@@ -31,12 +31,21 @@ def original_text(path):
     return read_metadata(path) if os.path.lexists(path) else None
 
 
+def validate_candidate(root, config, pending=None):
+    from shacl_py.records import load_records
+
+    project = load_project(root, config=config)
+    _, errors = load_records(root, project=project, pending=pending)
+    if errors:
+        raise ValueError("\n".join(errors))
+
+
 def select_project_template(root, name):
     if not root.is_dir():
         raise ValueError(f"{root}: expected an existing project directory")
     config = MetadataFile.read(scoped_path(root, CONFIG))
     config.data["template"] = name
-    load_project(root, config=config.data)
+    validate_candidate(root, config.data)
     config.path.parent.mkdir(parents=True, exist_ok=True)
     save_metadata(config)
     print(f"Project template: {name}")
@@ -64,7 +73,8 @@ def setup_collection(root, template, data=None):
         "template": template_path,
         "data": data_path.relative_to(root).as_posix(),
     }
-    if key in collections and collections[key] != declaration:
+    effective = load_project(root, config=config.data).collections
+    if key in effective and effective[key] != declaration:
         raise ValueError(
             f"{config.path}: collection {key!r} already has different settings"
         )
@@ -95,10 +105,16 @@ def setup_collection(root, template, data=None):
     try:
         schema = files[bundle / settings["schema"]]
         collection = parse_collection(
-            key, settings, schema.path, content, schema_text=schema.content
+            key,
+            settings | declaration,
+            schema.path,
+            content,
+            schema_text=schema.content,
+            project_root=root,
         )
     except (TypeError, ValueError) as error:
         raise ValueError(f"{data_path}: {error}") from error
+    validate_candidate(root, config.data, (collection, files))
     for path in [*files, config.path]:
         path.parent.mkdir(parents=True, exist_ok=True)
     save_metadata(config, *files.values())

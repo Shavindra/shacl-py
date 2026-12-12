@@ -4,14 +4,15 @@ build-backend = "hatchling.build"
 
 [project]
 name = "shacl-py"
-version = "0.4.1b15"
+version = "0.4.1b16"
 description = "Configurable catalogue viewer with DataLad research templates"
 readme = "README.md"
 requires-python = ">=3.14"
 license = "MIT"
-dependencies = ["pybtex>=0.26,<0.27", "python-dotenv>=1,<2", "Jinja2>=3.1,<4", "filelock>=3.12,<4", "datalad-metalad>=0.4.22,<0.5", "streamlit>=1.55,<2", "PyYAML>=6,<7", "jsonschema>=4.26,<5", "referencing>=0.35", "ruamel.yaml>=0.18.6,<0.20"]
+dependencies = ["Jinja2>=3.1,<4", "filelock>=3.12,<4", "streamlit>=1.55,<2", "PyYAML>=6,<7", "jsonschema[format-nongpl]>=4.26,<5", "referencing>=0.35", "ruamel.yaml>=0.18.6,<0.20"]
 
 [project.optional-dependencies]
+research = ["datalad-metalad>=0.4.22,<0.5", "pybtex>=0.26,<0.27", "python-dotenv>=1,<2"]
 dev = ["ruff>=0.15", "pytest>=9", "playwright>=1.55,<2", "build>=1.4", "linkml>=1.10,<2"]
 
 [project.scripts]

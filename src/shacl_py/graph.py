@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from shacl_py.browser import (
     direct_references,
     doi_identifier,
+    global_id,
     identifiers,
 )
 from shacl_py.catalogue import Catalogue
@@ -29,10 +30,6 @@ SUBJECT_FIELDS = {
     "http://purl.org/dc/elements/1.1/subject",
 }
 LABEL_FIELDS = KEYWORD_FIELDS | SUBJECT_FIELDS | {"labels"}
-
-
-def global_id(identifier):
-    return identifier.startswith(("https://", "http://", "urn:", "doi:"))
 
 
 def reference_id(value):
@@ -150,19 +147,16 @@ def record_graph(
         marker = "paper" if item.is_publication else "dataset"
         key = key_for(item)
         ids = identifiers(item.fields)
-        if key is item and ids:
-            identity = next(
-                item.fields[k]
-                for k in ("@id", "pid", "identifier")
-                if isinstance(item.fields.get(k), str)
-            )
-            key = ("record", None if global_id(identity) else item.ref, identity)
         node = records.setdefault(
             (kind, key), GraphNode(kind, str(item.label), item.route, marker)
         )
         by_route[url(item.route)] = node
         node_for[item] = inline[id(item.fields)] = node
-        if isinstance(key, tuple) and key[0] in ("dataset", "doi"):
+        if item.is_dataset:
+            location = item.fields.get("source_url") or item.fields.get("location")
+            if isinstance(location, str) and global_id(location):
+                ids.add(location)
+        if isinstance(key, tuple) and key[0] == "doi":
             ids.add(key[1])
         for identifier in map(reference_id, ids):
             local[item.ref, identifier].add(node)
@@ -214,7 +208,10 @@ def record_graph(
 
     for item, node in node_for.items():
         links = list(direct_references(item.fields))
-        if isinstance(item.source, Catalogue):
+        if project and project.index:
+            declared_fields = project.index.declared[item.research_type]
+            links = [(name, ref) for name, ref in links if name not in declared_fields]
+        elif isinstance(item.source, Catalogue):
             declared = item.source.links.get(item.key, ())
             declared_fields = {rule.field for rule, _, _ in declared}
             links = [(name, ref) for name, ref in links if name not in declared_fields]

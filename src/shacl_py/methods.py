@@ -102,7 +102,7 @@ class MethodIndex:
         self.compartments = {}
         self.aliases = {}
         for collection in collections:
-            if collection.key != "compartments":
+            if collection.research_role != "compartments":
                 continue
             for group in collection.groups:
                 key = group.terms[0] if group.terms else group.entry

@@ -136,7 +136,7 @@ def test_web_library_scopes_keys_and_rejects_bad_pages(tmp_path, monkeypatch):
         for u, _, req in calls
     )
     rows[:] = [item("BBBBDDDD", "Another library", library=22, group=True)]
-    assert main(["import-zotero", "--web-library", "groups/22", *opts]) == 0
+    assert main(["integration", "zotero", "--web-library", "groups/22", *opts]) == 0
     papers = yaml.safe_load((root / "references.yaml").read_text())["publications"]
     assert len({p["pid"] for p in papers}) == 2
     assert {p["bibliography"]["zotero_items"][0] for p in papers} == {
@@ -203,7 +203,7 @@ def test_missing_configuration_fails_before_network_or_writes(
     root = project(tmp_path)
     calls = api(monkeypatch, [])
     (root / "references/configuration.env").write_text("ZOTERO_COLLECTION=Subfolder\n")
-    assert main(["import-zotero", "--project", str(root)]) == 1
+    assert main(["integration", "zotero", "--project", str(root)]) == 1
     assert "configuration.env" in capsys.readouterr().err
     assert not calls
 
@@ -231,7 +231,7 @@ def test_integration_zotero_reads_the_project_destination(
     )
     imported = refs.read_bytes()
     capsys.readouterr()
-    assert main(["import-zotero"]) == 0
+    assert main(["integration", "zotero"]) == 0
     assert "Unchanged: 1" in capsys.readouterr().out
     assert refs.read_bytes() == imported
 

@@ -26,7 +26,7 @@
   </div>
   <div class="collection-list">{% for group in d.shown %}
     {% set active = group == g and not d.reference_page %}
-    <a class="row grid {{ 'sel' if active }}" href="{{ url(scope, entry=group.entry) }}" target="_self"{% if active %} aria-current="true"{% endif %}>
+    <a class="row grid {{ 'sel' if active }}" href="{{ url(scope, entry=d.preferred_entries[group.entry]) }}" target="_self"{% if active %} aria-current="true"{% endif %}>
       <b>{{ group.name }}</b> {% if group.starred %}{{ star() }}{% endif %}
       <span class="record-subtitle"><code>{{ group.terms|join(', ') or group.entry }}</code>{% if group.variant_count > 1 %}<small>{{ group.variant_count }} {{ layout.variants.plural }}</small>{% endif %}</span>
     </a>
@@ -41,7 +41,7 @@
 {% elif g %}
   <section class="heading">
     <div class="mono muted">{{ collection.key }}<span class="slash">/</span>{{ g.terms|join(', ') or d.entry }}</div>
-    <div class="titleline"><h1>{{ g.name }}</h1>{% if g.starred %}{{ star() }}{% endif %}</div>
+    <div class="titleline"><h1>{{ d.row[collection.label_field] }}</h1>{% if g.starred %}{{ star() }}{% endif %}</div>
     {% for ref, label in subject_links.items() %}<a class="source-line" href="{{ url({}, section='terms', subject=ref) }}" target="_self">Papers and datasets about {{ label }}</a>{% endfor %}
     {% if layout.terms %}
       <dl class="facts"><div><dt>{{ layout.terms.label }}</dt><dd>{% for term, link in d.terms %}{% if link %}<a class="mono" href="{{ link }}" target="_blank" rel="noreferrer">{{ term }}</a>{% else %}<code>{{ term }}</code>{% endif %} {% if not loop.last %} · {% endif %}{% else %}<span class="muted">Not mapped</span>{% endfor %}{% if d.terms %} {{ g.name }}{% endif %}</dd></div></dl>
@@ -55,6 +55,9 @@
       <summary>Notes</summary>
       <dl>{% for label, values in d.notes %}<div><dt>{{ label }}</dt>{% for value in values %}<dd>{{ value }}</dd>{% endfor %}</div>{% endfor %}</dl>
     </details>{% endif %}
+    {% if g.members|length > 1 %}<nav class="variant-tabs" aria-label="Records in this group">
+      {% for id, row in g.members.items() %}<a class="{{ 'on' if id == d.entry }}" href="{{ url(scope, entry=id, view=params.get('view')) }}" target="_self"{% if id == d.entry %} aria-current="page"{% endif %}>{{ row[collection.label_field] }} · {{ id }}</a>{% endfor %}
+    </nav>{% endif %}
     {% if g.variants %}<nav class="variant-tabs" aria-label="{{ layout.variants.label }}">
       {% for v, label in d.tabs %}<a class="{{ 'on' if v == d.variant }}" href="{{ url(scope, entry=v.entry, variant=v.key, view=params.get('view')) }}" target="_self" title="{{ v.key }}"{% if v==d.variant %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
     </nav>{% endif %}

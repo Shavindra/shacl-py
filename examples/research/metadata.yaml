@@ -1,0 +1,3 @@
+catalogue:
+  project: {pid: 'urn:example:research', title: Reading list}
+  includes: [papers/example/catalogue.yaml]

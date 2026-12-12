@@ -1,6 +1,5 @@
 """Project-selected record collections backed by local JSON Schemas."""
 
-import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -17,6 +16,7 @@ from shacl_py.project import (
     load_project,
     mapping,
     read_document,
+    read_json,
     text_field,
 )
 
@@ -45,6 +45,7 @@ class Collection:
     context: dict
     presentation: dict
     project_root: Path | None
+    research_role: str | None = None
     groups: list = field(default_factory=list)
 
     @property
@@ -58,8 +59,8 @@ def read_template(path):
     try:
         settings = mapping(read_document(read_metadata(path)), "template")
         collection_key(settings.get("id"))
-        for field in ("example", "schema"):
-            scoped_path(path.parent, text_field(settings, field))
+        for asset in ("example", "schema"):
+            scoped_path(path.parent, text_field(settings, asset))
         if "linkml" in settings:
             scoped_path(path.parent, text_field(settings, "linkml"))
     except (OSError, TypeError, ValueError) as error:
@@ -76,7 +77,7 @@ def template_assets(manifest, settings):
 
 def validate_document(schema_path, document, schema_text):
     try:
-        schema = json.loads(
+        schema = read_json(
             schema_text if schema_text is not None else read_metadata(schema_path)
         )
         if not isinstance(schema, (dict, bool)):
@@ -103,8 +104,17 @@ def validate_document(schema_path, document, schema_text):
 def parse_collection(
     key, settings, schema_path, content, *, schema_text=None, project_root=None
 ):
-    document = read_document(content)
+    document = (
+        read_json if str(settings.get("data", "")).endswith(".json") else read_document
+    )(content)
     validate_document(schema_path, document, schema_text)
+    return collection_from_document(key, settings, document, project_root)
+
+
+def collection_from_document(key, settings, document, project_root):
+    role = settings.get("research_role")
+    if role is not None and role != "compartments":
+        raise ValueError(f"unknown research_role {role!r}")
     title = text_field(settings, "title", key)
     id_field = text_field(settings, "id_field", "id")
     label_field = text_field(settings, "label_field", "name")
@@ -144,7 +154,15 @@ def parse_collection(
             raise ValueError(f"record [{i}].{error}") from error
         entries[identifier] = row
     collection = Collection(
-        key, title, label_field, labels, entries, context, presentation, project_root
+        key,
+        title,
+        label_field,
+        labels,
+        entries,
+        context,
+        presentation,
+        project_root,
+        research_role=role,
     )
     if presentation:
         from shacl_py.collection_view import collection_groups
@@ -158,7 +176,7 @@ def parse_collection(
     return collection
 
 
-def load_collections(root, *, only=None, project=None):
+def load_collections(root, *, only=None, project=None, pending=None):
     """Load each configured collection independently and claim its data file."""
     collections, errors, paths = [], [], set()
     try:
@@ -166,6 +184,8 @@ def load_collections(root, *, only=None, project=None):
         definitions = (project or load_project(root)).collections
     except (OSError, TypeError, ValueError) as error:
         return [], [f"{root / CONFIG}: {error}"], paths
+    documents = {}
+    checked = set()
     for key, definition in definitions.items():
         if only is not None and (
             not isinstance(definition, dict)
@@ -179,6 +199,10 @@ def load_collections(root, *, only=None, project=None):
             mapping(definition, "collection")
             data = scoped_path(root, text_field(definition, "data"))
             paths.add(data)
+            if pending and pending[0].key == key:
+                collections.append(pending[0])
+                paths.update(pending[1])
+                continue
             location = f"{data} (collection {key})"
             base = root
             if "template" in definition:
@@ -195,10 +219,15 @@ def load_collections(root, *, only=None, project=None):
             schema = scoped_path(base, text_field(definition, "schema"))
             if only is None:
                 paths.add(schema)
+            if data not in documents:
+                parser = read_json if data.suffix == ".json" else read_document
+                documents[data] = parser(read_metadata(data))
+            document = documents[data]
+            if (data, schema) not in checked:
+                validate_document(schema, document, None)
+                checked.add((data, schema))
             collections.append(
-                parse_collection(
-                    key, definition, schema, read_metadata(data), project_root=root
-                )
+                collection_from_document(key, definition, document, root)
             )
         except (OSError, TypeError, ValueError) as error:
             errors.append(f"{location}: {error}")

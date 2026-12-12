@@ -1,7 +1,6 @@
 """MetaLad StudyMiniMeta input belongs to the containing DataLad dataset."""
 
 import yaml
-from datalad_metalad.extractors.studyminimeta.ldcreator import LDCreator
 
 from shacl_py.metadata_io import MetadataFile
 from shacl_py.sources import source_url
@@ -37,6 +36,12 @@ def publication_info(data, url=None):
 
 
 def validate_study(data, path):
+    try:
+        from datalad_metalad.extractors.studyminimeta.ldcreator import LDCreator
+    except ImportError as error:
+        raise ValueError(
+            "For StudyMiniMeta run pip install --pre 'shacl-py[research]'"
+        ) from error
     try:
         for key, kind in (
             ("study", dict),

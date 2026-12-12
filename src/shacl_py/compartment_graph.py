@@ -94,11 +94,16 @@ def research_graph(index, base, mode, roll, query):
             node.marker = "empty-compartment"
         if entry.parent in comp_nodes:
             edges.add((node, entry.relation, comp_nodes[entry.parent]))
+    explicit = {}
+    for a, p, b in base.edges:
+        explicit.setdefault((a, b), set()).add(p)
     for dataset, owners in index.owners.items():
         if dataset not in records or (focused and dataset not in active):
             continue
         for owner in owners & records.keys():
-            edges.add((records[owner], "Has dataset", records[dataset]))
+            a, b = records[owner], records[dataset]
+            for label in explicit.get((a, b), {"Has dataset"}):
+                edges.add((a, label, b))
             active.add(owner)
 
     nodes = set(comp_nodes.values())
@@ -115,15 +120,13 @@ def research_graph(index, base, mode, roll, query):
             edges.update((records[key], entry.kind, node) for key in uses)
         # Keep template-defined relationships alongside the research projection.
         by_route = {tuple(sorted(n.route.items())): n for n in nodes}
-        dataset_pairs = {(a, b) for a, p, b in edges if p == "Has dataset"}
         for a, p, b in base.edges:
             if "label" in (a.marker, b.marker):
                 continue
             a = by_route.get(tuple(sorted(a.route.items())), a)
             b = by_route.get(tuple(sorted(b.route.items())), b)
-            if (a, b) not in dataset_pairs:
-                edges.add((a, p, b))
-                nodes.update((a, b))
+            edges.add((a, p, b))
+            nodes.update((a, b))
         nodes.update(
             n
             for n in base.nodes

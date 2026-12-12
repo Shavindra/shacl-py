@@ -35,6 +35,20 @@ CatalogueConstructor.add_constructor(
 )
 
 
+def read_json(content):
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"duplicate JSON key {key!r}")
+            result[key] = value
+        return result
+
+    value = json.loads(content, object_pairs_hook=unique)
+    json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    return value
+
+
 def read_document(content):
     reader = YAML(typ="safe", pure=True)
     reader.Constructor = CatalogueConstructor
@@ -76,7 +90,9 @@ def project_root(path):
 
 
 def document(path):
-    value = read_document(read_metadata(path))
+    value = (read_json if path.suffix == ".json" else read_document)(
+        read_metadata(path)
+    )
     return mapping({} if value is None else value, str(path))
 
 
