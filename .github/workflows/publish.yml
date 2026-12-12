@@ -1,13 +1,92 @@
 name: Publish to PyPI
 on:
-  release:
-    types: [published]
-  workflow_dispatch:
+  push:
+    branches: [main]
 permissions:
   contents: read
+  pull-requests: read
+concurrency: publish-beta
 jobs:
-  build:
-    if: github.event_name == 'release' || github.ref == 'refs/heads/main'
+  authorize:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python .github/beta.py gate
+      - uses: actions/upload-artifact@v4
+        if: steps.release.outputs.tag != ''
+        with:
+          name: release-notes
+          path: release-notes.md
+          overwrite: true
+  verify:
+    needs: authorize
+    if: needs.authorize.outputs.tag != ''
+    uses: ./.github/workflows/checks.yml
+  release:
+    needs: [authorize, verify]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: distributions
+          path: assets
+          merge-multiple: true
+      - name: Publish verified artefacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.authorize.outputs.tag }}
+        run: |
+          find assets -type f -print
+          mkdir upload
+          find assets -type f -exec cp {} upload/ \;
+          test "$(find upload -type f | wc -l)" -eq 2
+          (cd upload && sha256sum * > SHA256SUMS)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)" = "$GITHUB_SHA"
+            gh release download "$TAG" --dir prior
+            diff -qr prior upload
+          else
+            gh release create "$TAG" upload/* --target "$GITHUB_SHA" --prerelease --title "$TAG" --notes-file release-notes.md
+          fi
+  publish:
+    needs: [authorize, release]
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: distributions
+          path: dist
+      - name: Compare existing files before retrying
+        run: python .github/check_pypi.py "${{ needs.authorize.outputs.version }}" --before
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
+  smoke:
+    needs: [authorize, publish]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,33 +95,33 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.14'
-      - run: python -m pip install build twine
-      - name: Check release version
-        if: github.event_name == 'release'
-        run: |
-          python - <<'PY'
-          import os, tomllib
-          from pathlib import Path
-          from packaging.version import Version
-          version = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
-          if Version(os.environ["GITHUB_REF_NAME"]) != Version(version):
-              raise SystemExit(f"Expected release tag v{version}")
-          PY
-      - run: python -m build && python -m twine check --strict dist/*
-      - run: python -m pip install dist/*.whl && shacl-py --help
-      - uses: actions/upload-artifact@v4
-        with:
-          name: distributions
-          path: dist/
-  publish:
-    needs: build
-    runs-on: ubuntu-latest
-    environment: pypi
-    permissions:
-      id-token: write
-    steps:
       - uses: actions/download-artifact@v4
         with:
           name: distributions
-          path: dist/
-      - uses: pypa/gh-action-pypi-publish@release/v1
+          path: dist
+      - env:
+          VERSION: ${{ needs.authorize.outputs.version }}
+        run: |
+          python .github/check_pypi.py "$VERSION"
+          python -m pip install --no-cache-dir --pre "shacl-py[research]==$VERSION"
+          shacl-py validate examples/equipment-inventory
+          shacl-py validate examples/coastal-survey
+  sync:
+    needs: smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/create-github-app-token@v2
+        id: app
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Open a PR to carry release metadata back to develop
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$(gh pr list --base develop --head main --json number --jq '.[0].number')" ]; then
+            gh pr create --base develop --head main --title 'chore(sync): bring release metadata back to develop' --body 'Merge with a merge commit to retain release history.'
+          fi

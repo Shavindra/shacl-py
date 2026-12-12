@@ -1,0 +1,48 @@
+name: Prepare beta
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: prepare-beta
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/create-github-app-token@v2
+        id: app
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - id: beta
+        run: python .github/beta.py prepare
+      - name: Refresh the release PR
+        if: steps.beta.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          TAG: ${{ steps.beta.outputs.tag }}
+        run: |
+          git config user.name "Release automation"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -u
+          git add CHANGELOG.md
+          title="chore(release): $TAG"
+          git commit -m "$title"
+          git push --force-with-lease origin HEAD:refs/heads/release/beta
+          pr=$(gh pr list --base main --head release/beta --state open --json number --jq '.[0].number')
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --title "$title" --body-file "$RUNNER_TEMP/notes.md"
+          else
+            gh pr create --head release/beta --base main --title "$title" --body-file "$RUNNER_TEMP/notes.md"
+          fi
