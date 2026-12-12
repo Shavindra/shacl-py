@@ -40,7 +40,7 @@ PY
 command -v git >/dev/null || { echo 'Git is required. On macOS, install the Command Line Tools with xcode-select --install.' >&2; exit 1; }
 git --version >/dev/null
 "$python_bin" -m pip --version >/dev/null || { echo 'Install pip in the active environment first.' >&2; exit 1; }
-"$python_bin" -m pip install --upgrade 'git+https://github.com/Shavindra/shacl-py.git'
+"$python_bin" -m pip install --upgrade --pre 'shacl-py[research]>=0.4.1b16'
 "$python_bin" - <<'PY'
 from shacl_py.cli import main
 raise SystemExit(main(['--help']))

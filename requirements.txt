@@ -1,2 +1,2 @@
-# Install the viewer and its MetaLad dependency into the active environment.
-shacl-py @ git+https://github.com/Shavindra/shacl-py.git
+--pre
+shacl-py[research]>=0.4.1b16

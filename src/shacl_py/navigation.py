@@ -7,7 +7,9 @@ import streamlit as st
 
 router = st.components.v2.component(
     "shacl_py_navigation",
-    js=(Path(__file__).with_name("templates") / "navigation.js").read_text(),
+    js=(Path(__file__).with_name("templates") / "navigation.js").read_text(
+        encoding="utf-8"
+    ),
 )
 
 

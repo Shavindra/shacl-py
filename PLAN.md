@@ -4,7 +4,7 @@
    Conda environment. Use Python 3.14 for development and CI.
 2. Reuse the versioned DataLad Concepts Project, Publication and Dataset
    schemas. Link items by persistent ID and keep each review's status and notes
-   within its project. Preserve support for earlier flat records.
+   within its project. Allow publications without datasets, local folders or files.
 3. Provide an interactive setup command that can also use flags without prompts.
    Generate and validate the project catalogue and the enclosing dataset's
    StudyMiniMeta before saving. Preserve curated fields, comments and stable IDs.

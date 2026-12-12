@@ -42,7 +42,7 @@ def properties(attributes):
 
 
 class BrowserIndex:
-    def __init__(self, items, key_for, terms, collections, namespaces):
+    def __init__(self, items, key_for, terms, collections, namespaces, index=None):
         self.entries = {}
         self.records = {}
         self.descriptions = defaultdict(list)
@@ -51,7 +51,7 @@ class BrowserIndex:
         self.methods = MethodIndex(collections, namespaces.values())
         self.aliases = {key: value[0] for key, value in self.methods.aliases.items()}
         for collection in collections:
-            if collection.key == "compartments":
+            if collection.research_role == "compartments":
                 for group in collection.groups:
                     entry = self.add(
                         "Compartment",
@@ -111,7 +111,13 @@ class BrowserIndex:
                     ).uses.add(key)
                 for predicate, label in properties(attrs):
                     self.add("Property", predicate, label).uses.add(key)
-            if item.is_publication and isinstance(item.source, Catalogue):
+            if item.is_publication and index is not None:
+                for _, target, role in index.outgoing[item]:
+                    if target.is_dataset:
+                        dataset = key_for(target)
+                        self.owners[dataset].add(key)
+                        self.roles[key, dataset] = role
+            elif item.is_publication and isinstance(item.source, Catalogue):
                 for identifier, role in dataset_links(item).items():
                     if (item.ref, identifier) in by_source:
                         dataset = by_source[item.ref, identifier]
@@ -182,7 +188,7 @@ class BrowserIndex:
             self.entries.values(), key=lambda e: (e.label.casefold(), e.id)
         )
         counts = Counter(e.kind for e in entries)
-        kinds = ["All", "Compartment", "Technique", "Property", "Keyword"]
+        kinds = ["All", *sorted(counts, key=str.casefold)]
 
         kind = params.get("kind", "All")
         search = params.get("filter", "").strip().casefold()

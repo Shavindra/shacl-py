@@ -20,7 +20,7 @@ SCHEMAS = Path(__file__).parent / "schemas"
 
 
 @cache
-def record_validator(name="paper"):
+def record_validator(name):
     schema = json.loads((SCHEMAS / f"{name}.schema.json").read_text(encoding="utf-8"))
     return validator_for(schema)(schema)
 
@@ -41,6 +41,7 @@ class Catalogue:
     document: dict
     relationships: tuple = dataclass_field(default_factory=research_rules)
     reference_ids: frozenset[str] = frozenset()
+    origins: dict[str, Path] = dataclass_field(default_factory=dict)
 
     @property
     def folder(self):
@@ -94,7 +95,8 @@ def validate_structure(graph):
         raise ValueError("\n".join(problems))
 
 
-def validate_catalogue(graph, root, *, relationships=None):
+def validate_catalogue(graph, root, *, relationships=None, defer_links=False):
+    """Check standalone references locally or let ProjectLinks resolve a full load."""
     if isinstance(graph, dict) and "includes" in graph:
         graph = merged_catalogue(graph, catalogue_parts(graph, root / "metadata.yaml"))
     validate_structure(graph)
@@ -132,7 +134,7 @@ def validate_catalogue(graph, root, *, relationships=None):
     rules = research_rules() if relationships is None else relationships
     ids = {"research.publications": paper_ids, "research.datasets": dataset_ids}
     for owner, rule, identifier, _ in native_links(graph, rules):
-        if identifier not in ids[rule.target]:
+        if not defer_links and identifier not in ids[rule.target]:
             raise ValueError(
                 f"{owner}: {rule.field} references unknown {RESEARCH_TYPES[rule.target]} {identifier}"
             )

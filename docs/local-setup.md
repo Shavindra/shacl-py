@@ -7,12 +7,10 @@ activate your existing environment if needed and install there:
 
 ~~~sh
 conda activate YOUR_EXISTING_ENVIRONMENT
-python -m pip install --upgrade -r https://raw.githubusercontent.com/Shavindra/shacl-py/main/requirements.txt
+python -m pip install --upgrade --pre 'shacl-py[research]'
 ~~~
 
-In an active Python virtual environment the same pip command works. Conda manages
-the environment and pip installs the package from GitHub. Alternatively install
-the package directly with `python -m pip install --upgrade 'git+https://github.com/Shavindra/shacl-py.git'`.
+For generic collections install `shacl-py` without extras.
 
 On macOS, Git is available through the Apple Command Line Tools
 (`xcode-select --install`). To check the active environment and install in one go:
@@ -69,10 +67,8 @@ grows. Empty answers accept the displayed defaults.
   `publication[].title` in the paper folder's `.studyminimeta.yaml`, a declared
   publication record or the title you enter. A README is a documentation file.
   If the title is missing, a linked record can be displayed by source URL or ID.
-- Existing flat metadata at the project root is retained alongside the new
-  `catalogue` section. The paper-review helper can import a collection's
-  immediate folders, reuse their flat IDs and read their local
-  `.studyminimeta.yaml`. A paper's DOI and its dataset's source stay separate.
+- The paper-review helper imports ordinary folders and their local
+  `.studyminimeta.yaml` or `paper.json` descriptors.
   Imported per-paper files remain in place. Subsequent setup keeps existing
   linked records as the editable source.
 
@@ -114,19 +110,6 @@ The command updates the root catalogue in `metadata.yaml`. Running the same
 command again reuses the dataset records and links. If any path is invalid,
 the command exits before saving. Use `shacl-py serve .` to browse the result.
 
-## Earlier flat records
-
-`init` and `generate` can create a flat record. **Files** browses its local
-folder. To select files by glob instead, set one or both lists explicitly:
-
-~~~sh
-shacl-py generate /path/to/project --single --data-glob 'measurements/**' --dataset-glob 'descriptors/**'
-~~~
-
-These flags set `data_file_patterns` and `dataset_file_patterns`. The viewer
-shows the matches under **Data files** and **Documentation and metadata**.
-Use `setup` to register a dataset and link it to other records.
-
 ## Adding a DataLad extension
 
 The installed entry point is `shacl-py`. A future `datalad shacl-py` command
@@ -137,7 +120,7 @@ environment. See the [DataLad extension template](https://github.com/datalad/dat
 ## Development
 
 ~~~sh
-python -m pip install -e '.[dev]'
+python -m pip install -e '.[research,dev]'
 ruff check .
 ruff format --check .
 pytest
@@ -152,7 +135,7 @@ to one of the person identifiers in its `author` list. For example, with
 This is a shacl-py extension for the source YAML. MetaLad's standard
 StudyMiniMeta extractor omits this field from its exported metadata.
 
-In a flat paper record or a catalogue publication in `metadata.yaml`, use
+In a catalogue publication in `metadata.yaml`, use
 the display name directly, for example `primary_author: Alex Smith`.
 Without a primary author the left-hand paper list uses the full byline in source order.
 Long bylines show an ellipsis. Open the paper to read its full byline.

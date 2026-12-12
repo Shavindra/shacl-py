@@ -16,11 +16,10 @@ The v1 add-on files use local import paths so validation works offline. Their
 classes, mappings and licence notices are retained. See the
 [Creative Commons Attribution 4.0 licence](https://creativecommons.org/licenses/by/4.0/).
 
-paper.yaml is the legacy Thing profile. catalogue.yaml imports the types above
+catalogue.yaml imports the types above
 and adds local slots for file selection, reviews and links. The wrapper key in
 metadata.yaml is `catalogue`. The bundled JSON Schemas are generated with LinkML:
 
 ~~~sh
-gen-json-schema src/shacl_py/schemas/paper.yaml > src/shacl_py/schemas/paper.schema.json
 gen-json-schema --no-include-null --indent 2 src/shacl_py/schemas/catalogue.yaml | sed '/^$/d' > src/shacl_py/schemas/catalogue.schema.json
 ~~~

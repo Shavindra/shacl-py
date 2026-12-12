@@ -706,6 +706,7 @@ def test_v4_graph_controls_and_evidence(page, tmp_path):
     (settings / "config.yaml").write_text("""
 collections:
   compartments:
+    research_role: compartments
     data: parts.yaml
     schema: parts.schema.json
     records: parts

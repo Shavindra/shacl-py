@@ -4,7 +4,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from shacl_py.catalogue import record_validator, validate_catalogue
+from shacl_py.catalogue import validate_catalogue
 from shacl_py.files import IGNORED, local_path
 from shacl_py.metadata_io import CatalogueEditor, MetadataFile, save_metadata
 from shacl_py.prompts import (
@@ -73,6 +73,19 @@ def append_link(paper, dataset, role):
         links.append(link)
 
 
+def dataset_at(datasets, location, name):
+    if not location:
+        return None
+    matches = [d for d in datasets if d.get("source_url") == location]
+    if len(matches) > 1:
+        matches = [d for d in matches if d.get("title") == name]
+        if len(matches) != 1:
+            raise ValueError(
+                f"Ambiguous dataset URL {location}. Specify the matching dataset title."
+            )
+    return next(iter(matches), None)
+
+
 def add_datasets(root, selector, entries, linked_files=()):
     document = MetadataFile.read(root / "metadata.yaml")
     graph = document.data.get("catalogue")
@@ -98,9 +111,7 @@ def add_datasets(root, selector, entries, linked_files=()):
     for name, selection in entries:
         if selection.startswith(("http://", "https://")):
             location = source_url(selection)
-            dataset = next(
-                (d for d in datasets if d.get("source_url") == location), None
-            )
+            dataset = dataset_at(datasets, location, name)
             if dataset is None:
                 dataset = new_entity(name, location)
                 datasets.append(dataset)
@@ -177,17 +188,10 @@ def import_paper(graph, root, folder, layout, stored=None):
     for item in publications:
         if item.get("local_folder") == relative:
             return item
-    original = MetadataFile.read(folder / "metadata.yaml")
-    if original.data:
-        problem = next(record_validator().iter_errors(original.data), None)
-        if problem:
-            raise ValueError(f"{original.path}: {problem.json_path}: {problem.message}")
-    if original.data and (
-        existing := next(
-            (p for p in publications if p["pid"] == original.data["pid"]), None
+    if os.path.lexists(folder / "metadata.yaml"):
+        raise ValueError(
+            f"{folder}: this folder already contains metadata.yaml. Add the publication to the project catalogue directly."
         )
-    ):
-        return existing
     if stored is None:
         stored = stored_metadata(
             folder,
@@ -198,7 +202,6 @@ def import_paper(graph, root, folder, layout, stored=None):
     fields = initial_fields(
         folder, stored, graph_type="ScholarlyArticle", descriptors=("paper.json",)
     )
-    fields.update(original.data)
     data = read_study(folder / ".studyminimeta.yaml")
     known_url = fields.get("source_url")
     paper_info = publication_info(data, known_url)
@@ -215,10 +218,8 @@ def import_paper(graph, root, folder, layout, stored=None):
     if paper is None:
         paper = new_entity(name, url, fields["pid"])
         publications.append(paper)
-    # Older records may point at a file base distinct from their metadata folder.
-    file_base = local_path(folder, fields.get("local_folder", "."), directory=True)
-    paper.setdefault("local_folder", file_base.relative_to(root).as_posix())
-    suggested_groups(paper, file_base, layout.paper_files)
+    paper.setdefault("local_folder", relative)
+    suggested_groups(paper, folder, layout.paper_files)
     people = data.get("person", {})
     if authors := person_names(people, paper_info.get("author", [])):
         paper.setdefault("author_names", authors)
@@ -232,10 +233,6 @@ def import_paper(graph, root, folder, layout, stored=None):
         paper.setdefault("highlighted", highlighted)
     if description := fields.get("description"):
         paper.setdefault("description", description)
-    if status := fields.get("review_status"):
-        reviews = graph.setdefault("reviews", [])
-        if not any(r["publication"] == paper["pid"] for r in reviews):
-            reviews.append({"publication": paper["pid"], "status": status})
     dataset_info = data.get("dataset", {})
     if dataset_info.get("name"):
         location = dataset_info.get("location")
@@ -245,19 +242,16 @@ def import_paper(graph, root, folder, layout, stored=None):
             else None
         )
         datasets = graph.setdefault("datasets", [])
-        dataset = next(
-            (d for d in datasets if dataset_url and d.get("source_url") == dataset_url),
-            None,
-        )
+        dataset = dataset_at(datasets, dataset_url, dataset_info["name"])
         if dataset is None:
             dataset = new_entity(dataset_info["name"], dataset_url)
             if authors := person_names(people, dataset_info.get("author", [])):
                 dataset["author_names"] = authors
             if dataset_info.get("description"):
                 dataset["description"] = dataset_info["description"]
-            if (file_base / layout.raw).is_dir():
+            if (folder / layout.raw).is_dir():
                 set_dataset_location(
-                    dataset, root, (file_base / layout.raw).relative_to(root).as_posix()
+                    dataset, root, (folder / layout.raw).relative_to(root).as_posix()
                 )
             datasets.append(dataset)
         if "highlighted" in dataset_info:

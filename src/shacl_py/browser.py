@@ -1,6 +1,7 @@
 """Navigation over authored Concepts records and native metadata sources."""
 
 import json
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import PureWindowsPath
@@ -15,7 +16,6 @@ from shacl_py.files import (
     scoped_path,
 )
 from shacl_py.native import MetadataSource, declared_title
-from shacl_py.records import Paper, project_files
 from shacl_py.sources import doi_identifier
 
 
@@ -112,7 +112,7 @@ def references(fields):
 
 @dataclass(eq=False)
 class Item:
-    source: Catalogue | Paper | MetadataSource
+    source: Catalogue | MetadataSource
     ref: str
     key: str
     kind: str
@@ -134,7 +134,7 @@ class Item:
 
     @property
     def folder(self):
-        if isinstance(self.source, (Paper, MetadataSource)):
+        if isinstance(self.source, MetadataSource):
             return self.source.folder
         return scoped_path(self.source.folder, self.fields.get("local_folder", "."))
 
@@ -185,8 +185,6 @@ class Item:
 def source_content(source):
     if isinstance(source, Catalogue):
         return source.document
-    if isinstance(source, Paper):
-        return source.data
     return source.content
 
 
@@ -209,14 +207,6 @@ def items_from(records, root):
             ):
                 for fields in source.graph.get(slot, []):
                     yield Item(source, ref, fields["pid"], kind, fields)
-        else:
-            yield Item(
-                source,
-                ref,
-                source.data["pid"],
-                source.data.get("schema_type") or "Record",
-                source.data,
-            )
 
 
 def publication_key(item):
@@ -227,48 +217,60 @@ def publication_key(item):
                 return ("doi", doi)
         for field in ("pid", "@id", "identifier"):
             value = item.fields.get(field)
-            if isinstance(value, str) and value.startswith(
-                ("urn:", "https://", "http://")
-            ):
-                return ("pid", value)
-    return item
+            if isinstance(value, str) and value:
+                return (
+                    ("pid", value) if global_id(value) else ("source", item.ref, value)
+                )
+    return ("source", item.ref, item.key)
+
+
+def global_id(value):
+    """JSON-LD relative and blank-node IDs are local to the source document."""
+    return isinstance(value, str) and bool(
+        re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", value)
+    )
 
 
 def dataset_keys(papers, datasets):
-    """Match StudyMiniMeta datasets to their unambiguous paper-review imports."""
+    """Use explicit identities first. A shared landing page is never an ID."""
     keys = {}
+    locations = defaultdict(list)
     imported = defaultdict(set)
+    by_source = {(d.ref, d.key): d for d in datasets}
     for paper in papers:
-        if not isinstance(paper.source, Catalogue) or not paper.has_folder:
-            continue
-        links = dataset_links(paper)
-        for dataset in datasets:
-            if dataset.source is paper.source and dataset.key in links:
-                imported[paper.folder, dataset.label].add(dataset)
+        if isinstance(paper.source, Catalogue) and paper.has_folder:
+            for identifier in dataset_links(paper):
+                if dataset := by_source.get((paper.ref, identifier)):
+                    imported[paper.folder, dataset.label].add(dataset)
     for dataset in datasets:
+        for field in ("pid", "@id", "identifier"):
+            value = dataset.fields.get(field)
+            if isinstance(value, str) and value:
+                keys[dataset] = (
+                    ("dataset-id", value)
+                    if global_id(value)
+                    else ("dataset-source", dataset.ref, value)
+                )
+                break
         location = dataset.fields.get("source_url") or dataset.fields.get("location")
-        keys[dataset] = dataset
         if isinstance(location, str) and location.startswith(("https://", "http://")):
-            keys[dataset] = ("dataset", location)
-        else:
-            for field in ("pid", "@id", "identifier"):
-                value = dataset.fields.get(field)
-                if isinstance(value, str) and value.startswith(
-                    ("urn:", "https://", "http://")
-                ):
-                    keys[dataset] = ("dataset-id", value)
-                    break
+            locations[location].append(dataset)
+    for group in locations.values():
+        candidates = {keys[d] for d in group if d in keys}
+        if len(candidates) == 1:
+            for d in group:
+                keys.setdefault(d, next(iter(candidates)))
     for dataset in datasets:
-        if dataset.ref.rsplit("/", 1)[-1] != ".studyminimeta.yaml":
-            continue
-        matches = imported[dataset.folder, dataset.label]
-        if len(matches) == 1 and keys[dataset] is dataset:
-            keys[dataset] = keys[next(iter(matches))]
+        if dataset.ref.rsplit("/", 1)[-1] == ".studyminimeta.yaml":
+            matches = imported[dataset.folder, dataset.label]
+            if len(matches) == 1:
+                keys.setdefault(dataset, keys[next(iter(matches))])
+        keys.setdefault(dataset, ("dataset-source", dataset.ref, dataset.key))
     return keys
 
 
 def dataset_roles(item):
-    if item.is_publication:
+    if item.is_publication and isinstance(item.source, Catalogue):
         for rule, identifier, label in item.source.links.get(item.key, ()):
             if rule.target == "research.datasets":
                 yield identifier, label
@@ -279,7 +281,7 @@ def dataset_links(item):
     return dict(dataset_roles(item))
 
 
-def neighbours(item, items):
+def neighbours(item, items, declared=None):
     """Keep declared relationships distinct from records sharing a metadata location."""
     result = {}
     if isinstance(item.source, Catalogue):
@@ -288,20 +290,15 @@ def neighbours(item, items):
             for other in items
             if other.source is item.source and other is not item
         ]
-        outgoing = {
-            target: label for _, target, label in item.source.links.get(item.key, ())
-        }
-        for other in siblings:
-            if item.is_project:
-                result[other] = ""
-            elif other.key in outgoing:
-                result[other] = outgoing[other.key]
-            else:
-                for rule, target, label in item.source.links.get(other.key, ()):
-                    if target == item.key:
-                        result[other] = rule.inverse or label
+        if item.is_project:
+            result.update((other, "") for other in siblings)
     own_ids = identifiers(item.fields)
-    own_values = references(item.fields)
+
+    def inferred(record):
+        excluded = (declared or {}).get(record.research_type, ())
+        return references({k: v for k, v in record.fields.items() if k not in excluded})
+
+    own_values = inferred(item)
     for other in items:
         if (
             other is item
@@ -312,9 +309,7 @@ def neighbours(item, items):
         ids = identifiers(other.fields)
         if ids & own_ids:
             result[other] = "Same identifier"
-        elif ids & own_values or (
-            own_ids and own_ids.intersection(references(other.fields))
-        ):
+        elif ids & own_values or (own_ids and own_ids.intersection(inferred(other))):
             result[other] = "Linked in metadata"
         elif other.source is item.source:
             result[other] = "In this metadata source"
@@ -391,11 +386,6 @@ def file_selection(item, directory, *, folder_mode=False):
                 for g, rows in groups
             ]
         return [], [(g["label"], rows) for g, rows in groups]
-    if isinstance(source, Paper) and any(
-        k in item.fields for k in ("data_file_patterns", "dataset_file_patterns")
-    ):
-        data, docs = project_files(source)
-        return [], [("Data files", data), ("Documentation and metadata", docs)]
     if not item.has_folder:
         return [], []
     base = item.folder

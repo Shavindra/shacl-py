@@ -1,11 +1,11 @@
 """Read local metadata and optional DataLad MetaLad records."""
 
-import json
 import re
 from pathlib import Path
 from uuid import uuid4
 
-from shacl_py.files import FILE_PATTERN_SLOTS, read_metadata, scoped_path
+from shacl_py.files import read_metadata, scoped_path
+from shacl_py.project import read_json
 
 METADATA_FILES = frozenset(
     {
@@ -72,9 +72,6 @@ def apply_fields(data, record, allow_pid=False, *, graph_type="Dataset"):
         if len(candidates) == 1:
             apply_fields(data, candidates[0], graph_type=graph_type)
         return
-    for slot in FILE_PATTERN_SLOTS:
-        if slot in record:
-            data[slot] = record[slot]
     if isinstance(record.get("highlighted"), bool):
         data["highlighted"] = record["highlighted"]
     keys = {
@@ -115,7 +112,7 @@ def initial_fields(
         if path.is_symlink() or not path.is_file():
             continue
         try:
-            record = json.loads(read_metadata(path))
+            record = read_json(read_metadata(path))
         except ValueError as error:
             raise ValueError(f"{path}: {error}") from error
         if name == "metalad.json" and isinstance(record, dict):
@@ -146,8 +143,13 @@ def stored_records(root):
     )
     if dataset is None:
         return
-    from datalad.api import meta_dump
-    from datalad_metalad.exceptions import NoMetadataStoreFound
+    try:
+        from datalad.api import meta_dump
+        from datalad_metalad.exceptions import NoMetadataStoreFound
+    except ImportError as error:
+        raise ValueError(
+            "For DataLad stores run pip install --pre 'shacl-py[research]'"
+        ) from error
 
     try:
         results = meta_dump(

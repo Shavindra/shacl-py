@@ -23,13 +23,10 @@ from shacl_py.attributes import (
 )
 from shacl_py.branding import branding
 from shacl_py.browser import (
-    dataset_keys,
     file_metadata,
     file_selection,
-    items_from,
     linked_file_parts,
     linked_file_selection,
-    neighbours,
     publication_key,
     searchable,
     source_content,
@@ -281,10 +278,7 @@ def browse(
 
     papers = [i for i in items if i.is_publication]
     datasets = [i for i in items if i.is_dataset]
-    keys = dataset_keys(papers, datasets)
-
-    def key_for(i):
-        return keys[i] if i.is_dataset else publication_key(i)
+    key_for = project.index.key_for
 
     # One displayed record can have both catalogue and StudyMiniMeta descriptions.
     highlighted = {key_for(i) for i in items if i.fields.get("highlighted") is True}
@@ -318,7 +312,7 @@ def browse(
 
     @cache
     def related(i):
-        return neighbours(i, items)
+        return project.index.neighbours(i)
 
     reference_keys = {
         key_for(p)
@@ -455,7 +449,12 @@ def browse(
             None
             if advanced
             else BrowserIndex(
-                [*papers, *datasets], key_for, term_index, collections, namespaces
+                [*papers, *datasets],
+                key_for,
+                term_index,
+                collections,
+                namespaces,
+                project.index,
             ).page(params)
         )
         term_route = {
@@ -544,7 +543,7 @@ def browse(
     if section == "graph":
         v4 = (
             project.adapter == "research"
-            and any(c.key == "compartments" for c in collections)
+            and any(c.research_role == "compartments" for c in collections)
             and not (selected_item or params.get("collection") or params.get("label"))
         )
         graph = record_graph(
@@ -569,7 +568,12 @@ def browse(
         roll = params.get("sub") == "roll"
         if v4:
             browser_index = BrowserIndex(
-                [*papers, *datasets], key_for, term_index, collections, namespaces
+                [*papers, *datasets],
+                key_for,
+                term_index,
+                collections,
+                namespaces,
+                project.index,
             )
             graph = research_graph(browser_index, graph, mode, roll, q)
         relation = params.get("relation", "")
@@ -612,7 +616,9 @@ def browse(
         if graph.nodes:
             network = st.components.v2.component(
                 "shacl-py.network",
-                html=(assets.parent / "network/network.html").read_text(),
+                html=(assets.parent / "network/network.html").read_text(
+                    encoding="utf-8"
+                ),
                 css="network.css",
                 js="network.js",
             )
@@ -1177,12 +1183,15 @@ def browse(
     def provenance(d):
         if not d or not d.is_dataset:
             return [], []
-        own = d.fields.get("source_datasets") or []
-        derived = {key_for(x): x for x in datasets if x.key in own}
+        derived = {
+            key_for(x): x
+            for rule, x, _ in project.index.outgoing[d]
+            if rule.field == "source_datasets" and x.is_dataset
+        }
         used = {
             key_for(x): x
-            for x in datasets
-            if d.key in (x.fields.get("source_datasets") or [])
+            for rule, x, _ in project.index.incoming[d]
+            if rule.field == "source_datasets" and x.is_dataset
         }
         return list(map(dataset_link, derived.values())), list(
             map(dataset_link, used.values())
@@ -1401,7 +1410,9 @@ def browse(
 
 def reference_key(key):
     """Spell a record key, which may be a tuple, as one URL parameter."""
-    return ":".join(map(str, key)) if isinstance(key, tuple) else str(key)
+    if key[0] == "source":
+        return json.dumps(key, ensure_ascii=False, separators=(",", ":"))
+    return ":".join(key)
 
 
 def reference_view(
@@ -1482,6 +1493,7 @@ def reference_view(
             found[0][0] if found else next((r for r in records if r.has_folder), None)
         )
         panel = {
+            "record_route": paper.route,
             "attachments": attachments([record.fields for record in records]),
             "pid": field(paper, "pid", "@id", "identifier") or paper.key,
             "title": paper.label,
@@ -1732,7 +1744,7 @@ def main():
         st.error(str(error))
         return
     st.set_page_config(page_title=brand["page_title"], layout="wide")
-    if project.catalogue_sync and os.environ.get("SHACL_PY_LOCAL_DESKTOP") == "1":
+    if project.catalogue_sync and os.environ.get("SHACL_PY_AUTO_SYNC") == "1":
         sync_project(base, project)
     records, errors = load_records(
         root,
@@ -1742,7 +1754,7 @@ def main():
     )
     for error in errors:
         st.error(error)
-    items = list(items_from(records, base))
+    items = project.index.items if project.index else []
     collections = [source for source in records if isinstance(source, Collection)]
     if items or collections:
         st.html(assets / "browser.css")

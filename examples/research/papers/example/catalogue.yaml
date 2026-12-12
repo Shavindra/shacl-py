@@ -1,0 +1,11 @@
+publications:
+  - pid: urn:uuid:0b378a63-13dd-4d40-8271-0e52e928bfe7
+    title: Example paper project
+    description: Demonstration record for organising a local paper folder.
+    source_url: https://concepts.datalad.org/
+    local_folder: papers/example
+  - pid: urn:example:review
+    title: Literature review without a dataset
+reviews:
+  - publication: urn:uuid:0b378a63-13dd-4d40-8271-0e52e928bfe7
+    status: unreviewed
